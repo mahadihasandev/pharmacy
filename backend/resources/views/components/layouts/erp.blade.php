@@ -16,7 +16,7 @@ $todayLabel = now()->format('d M Y');
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="erp-currency" content="{{ $currency }}">
     <title>{{ $pageTitle }} | {{ $companyName }}</title>
@@ -123,14 +123,14 @@ $todayLabel = now()->format('d M Y');
 
     <div class="erp-content-wrap">
         <header class="erp-header" role="banner">
-            <div style="display:flex;align-items:center;gap:0.6rem;">
-                <button type="button" id="erp-mobile-open" class="erp-btn erp-btn-ghost erp-btn-xs erp-mobile-only" aria-label="Open mobile navigation">
-                    <x-ui.icon name="menu" :size="16" />
+            <div class="erp-header-left">
+                <button type="button" id="erp-mobile-open" class="erp-btn erp-btn-ghost erp-btn-xs erp-mobile-only" aria-label="Open mobile navigation" aria-expanded="false" aria-controls="erp-mobile-drawer">
+                    <x-ui.icon name="menu" :size="18" />
                 </button>
                 <button type="button" id="erp-sidebar-toggle" class="erp-btn erp-btn-ghost erp-btn-xs erp-desktop-only" aria-label="Toggle sidebar">
                     <x-ui.icon name="menu" :size="16" />
                 </button>
-                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                <div class="erp-quick-actions" aria-label="Quick actions">
                     @foreach($quickActions as $action)
                         @php $isActive = $currentPath === $action['match']; @endphp
                         <a
@@ -143,7 +143,7 @@ $todayLabel = now()->format('d M Y');
                     @endforeach
                 </div>
             </div>
-            <div style="display:flex;align-items:center;gap:0.5rem;">
+            <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
                 <span class="erp-quick-pill erp-desktop-only" style="cursor:default;">
                     <x-ui.icon name="calendar" :size="14" />
                     <span>{{ $todayLabel }}</span>
@@ -160,12 +160,12 @@ $todayLabel = now()->format('d M Y');
                 {{ $slot }}
             </div>
             <div id="erp-nav-skeleton" class="erp-container hidden" aria-hidden="true">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
-                    <div style="display:flex;align-items:center;gap:0.75rem;">
-                        <div class="erp-skel" style="width:2.15rem;height:2.15rem;border-radius:0.65rem;"></div>
-                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
-                            <div class="erp-skel" style="width:12rem;height:1.1rem;"></div>
-                            <div class="erp-skel" style="width:19rem;height:0.7rem;"></div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;flex:1;">
+                        <div class="erp-skel" style="width:2.15rem;height:2.15rem;border-radius:0.65rem;flex-shrink:0;"></div>
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;min-width:0;flex:1;">
+                            <div class="erp-skel" style="width:min(12rem, 65%);height:1.1rem;"></div>
+                            <div class="erp-skel" style="width:min(19rem, 90%);height:0.7rem;"></div>
                         </div>
                     </div>
                     <div class="erp-skel" style="width:7.5rem;height:2rem;border-radius:0.5rem;"></div>

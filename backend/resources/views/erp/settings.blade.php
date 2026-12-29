@@ -33,9 +33,9 @@ $tabs = $canManageSettings
             <div class="erp-field-group"><label class="erp-label">Email</label><input id="co-email" class="erp-input"></div>
             <div class="erp-field-group"><label class="erp-label">Currency Symbol</label><input id="co-cur" class="erp-input"></div>
             <div class="erp-field-group"><label class="erp-label">VAT / BIN / TIN</label><input id="co-vat" class="erp-input"></div>
-            <div class="erp-field-group" style="grid-column:span 2;"><label class="erp-label">Address</label><input id="co-addr" class="erp-input"></div>
-            <div class="erp-field-group" style="grid-column:span 2;"><label class="erp-label">Receipt Note</label><input id="co-note" class="erp-input"></div>
-            <div style="grid-column:span 2;display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Save Settings</button></div>
+            <div class="erp-field-group col-span-full"><label class="erp-label">Address</label><input id="co-addr" class="erp-input"></div>
+            <div class="erp-field-group col-span-full"><label class="erp-label">Receipt Note</label><input id="co-note" class="erp-input"></div>
+            <div class="col-span-full" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Save Settings</button></div>
         </form>
     </x-ui.card>
 </div>

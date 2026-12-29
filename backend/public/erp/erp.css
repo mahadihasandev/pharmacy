@@ -43,18 +43,21 @@ html.dark {
 }
 
 html {
-  font-size: 16.5px;
+  font-size: 16px;
   scrollbar-gutter: stable;
+  scroll-padding-top: 4.25rem;
   font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg-app);
   color: var(--text-main);
   font-size: 0.875rem;
   line-height: 1.45;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -64,6 +67,17 @@ h3,
 h4,
 .font-display {
   font-family: 'Poppins', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+img,
+svg {
+  max-width: 100%;
 }
 
 a {
@@ -88,6 +102,7 @@ a {
 .erp-shell {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .erp-sidebar {
@@ -99,6 +114,7 @@ a {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
   transition: width 0.16s ease;
   z-index: 30;
@@ -247,7 +263,7 @@ html.dark .erp-nav-link.active {
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 3.25rem;
+  min-height: 3.25rem;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--border-color);
@@ -255,8 +271,30 @@ html.dark .erp-nav-link.active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 1rem;
+  gap: 0.5rem;
+  padding: max(0.4rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 0.4rem max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.erp-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.erp-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.erp-quick-actions::-webkit-scrollbar {
+  display: none;
 }
 
 html.dark .erp-header {
@@ -267,6 +305,8 @@ html.dark .erp-header {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  flex-shrink: 0;
+  white-space: nowrap;
   border-radius: 0.5rem;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
@@ -291,11 +331,14 @@ html.dark .erp-header {
 
 .erp-main {
   flex: 1;
+  min-width: 0;
   padding: 1rem;
 }
 
 .erp-container {
   max-width: 1440px;
+  min-width: 0;
+  width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -307,11 +350,12 @@ html.dark .erp-header {
   background: var(--bg-surface);
   color: var(--text-muted);
   font-size: 0.75rem;
-  padding: 0.55rem 1rem;
+  padding: 0.55rem 1rem max(0.55rem, env(safe-area-inset-bottom, 0px));
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.35rem 0.75rem;
 }
 
 /* Mobile drawer */
@@ -323,7 +367,7 @@ html.dark .erp-header {
   display: inline-flex;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .erp-sidebar.desktop-sidebar {
     display: none;
   }
@@ -349,14 +393,17 @@ html.dark .erp-header {
 .erp-mobile-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.45);
-  backdrop-filter: blur(1px);
+  background: rgba(2, 6, 23, 0.5);
+  backdrop-filter: blur(2px);
 }
 
 .erp-mobile-drawer .erp-sidebar {
   position: relative;
   z-index: 55;
-  width: 16rem;
+  width: min(17.5rem, 84dvw);
+  height: 100svh;
+  max-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Cards, Headers & Components */
@@ -365,13 +412,15 @@ html.dark .erp-header {
   border: 1px solid var(--border-color);
   border-radius: 0.9rem;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .erp-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
   padding: 0.8rem 1rem;
   border-bottom: 1px solid var(--border-color);
 }
@@ -615,22 +664,33 @@ html.dark .tone-danger {
   color: #e11d48;
 }
 
-/* Tabs */
+/* Tabs: single-row horizontal scroll on narrow screens */
 .erp-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
+  flex-wrap: nowrap;
+  gap: 1.1rem;
   border-bottom: 1px solid var(--border-color);
   padding: 0 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.erp-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .erp-tab {
   position: relative;
   bottom: -1px;
+  flex: none;
+  white-space: nowrap;
+  scroll-snap-align: start;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 0.35rem 0.1rem 0.6rem;
+  padding: 0.45rem 0.15rem 0.65rem;
   font-family: inherit;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -659,7 +719,9 @@ html.dark .erp-tab[aria-selected='true'] {
 /* Tables */
 .erp-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-color);
   border-radius: 0.75rem;
   background: var(--bg-surface);
@@ -849,6 +911,10 @@ html.dark .erp-error {
   gap: 0.9rem;
 }
 
+.col-span-full {
+  grid-column: 1 / -1;
+}
+
 .col-12 {
   grid-column: span 12 / span 12;
 }
@@ -868,6 +934,21 @@ html.dark .erp-error {
   grid-column: span 3 / span 3;
 }
 
+.erp-chart-svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 440 / 175;
+  display: block;
+  overflow: visible;
+}
+
+.erp-kpi-value {
+  margin: 0.4rem 0 0.25rem;
+  font-size: clamp(1.05rem, 0.9rem + 0.9vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 @media (max-width: 1024px) {
   .grid-kpi {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -885,11 +966,120 @@ html.dark .erp-error {
 }
 
 @media (max-width: 640px) {
-  .grid-kpi,
+  .erp-header {
+    padding-inline: 0.65rem;
+    gap: 0.4rem;
+  }
+  .erp-quick-pill {
+    padding: 0.32rem 0.55rem;
+    font-size: 0.72rem;
+  }
+  .erp-main {
+    padding: 0.75rem;
+  }
+  .erp-card-head {
+    padding: 0.7rem 0.85rem;
+  }
+  .erp-card-body {
+    padding: 0.8rem;
+  }
+  .erp-page-title {
+    font-size: 1rem;
+  }
+  .erp-footer {
+    justify-content: center;
+    text-align: center;
+    padding: 0.6rem 0.75rem;
+  }
+  .erp-modal-backdrop {
+    padding: 0.5rem;
+    align-items: flex-end;
+  }
+  .erp-modal {
+    max-height: 92dvh;
+    border-radius: 1rem 1rem 0.75rem 0.75rem;
+  }
+  .erp-modal-head {
+    padding: 0.8rem 0.95rem;
+  }
+  .erp-modal-body {
+    padding: 0.85rem 0.95rem;
+  }
+  .erp-toast-root {
+    top: 0.65rem;
+    left: 0.65rem;
+    right: 0.65rem;
+    max-width: none;
+  }
+  .erp-table th,
+  .erp-table td {
+    padding: 0.48rem 0.6rem;
+    font-size: 0.75rem;
+  }
+  .erp-filter-bar {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .erp-filter-bar > * {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .grid-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
   .grid-2,
   .grid-3,
   .grid-4 {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.7rem;
+  }
+  .pos-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .pos-actions-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+  .pos-discount-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .pos-discount-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 380px) {
+  .grid-kpi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pos-product-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Comfortable touch targets & prevent iOS Safari focus zoom on touch devices */
+@media (pointer: coarse) {
+  .erp-btn,
+  .erp-quick-pill,
+  .erp-nav-link,
+  .erp-tab {
+    min-height: 2.5rem;
+  }
+  .erp-btn-xs {
+    min-height: 2.15rem;
+    padding: 0.32rem 0.65rem;
+  }
+  .erp-input,
+  .erp-select,
+  .erp-textarea {
+    min-height: 2.5rem;
+    font-size: 1rem;
+  }
+  .erp-table .erp-input,
+  .erp-table .erp-select {
+    min-height: 2.1rem;
+    font-size: 0.875rem;
   }
 }
 
@@ -933,10 +1123,11 @@ html.dark .erp-error {
 /* Auth */
 .erp-auth-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) 1rem max(1rem, env(safe-area-inset-bottom, 0px));
   background: var(--bg-app);
 }
 

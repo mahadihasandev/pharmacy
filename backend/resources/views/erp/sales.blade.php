@@ -26,7 +26,7 @@
 
 <div data-tab-panel="returns" class="hidden" style="display:flex;flex-direction:column;gap:0.9rem;">
     <x-ui.card title="Process Sale Return">
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+        <div class="erp-filter-bar" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
             <input id="ret-invoice-no" type="text" placeholder="Enter Invoice No (e.g. INV-...)" class="erp-input" style="max-width:18rem;">
             <button type="button" id="ret-lookup-btn" class="erp-btn erp-btn-outline erp-btn-sm">Lookup Invoice</button>
         </div>
@@ -42,8 +42,8 @@
             <div class="erp-field-group"><label class="erp-label">Payment Account *</label><select name="payment_account_id" id="col-acc" class="erp-select" required></select></div>
             <div class="erp-field-group"><label class="erp-label">Date *</label><input name="date" type="date" id="col-date" class="erp-input" required></div>
             <div class="erp-field-group"><label class="erp-label">Amount *</label><input name="amount" type="number" min="0.01" step="0.01" class="erp-input" required></div>
-            <div class="erp-field-group col-4"><label class="erp-label">Remarks</label><input name="remarks" class="erp-input" placeholder="Due settlement note"></div>
-            <div class="col-4" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Save Collection</button></div>
+            <div class="erp-field-group col-span-full"><label class="erp-label">Remarks</label><input name="remarks" class="erp-input" placeholder="Due settlement note"></div>
+            <div class="col-span-full" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Save Collection</button></div>
         </form>
     </x-ui.card>
     <x-ui.card title="Collections Ledger"><div id="col-history-box"></div></x-ui.card>

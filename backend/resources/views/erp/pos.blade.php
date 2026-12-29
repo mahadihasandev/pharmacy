@@ -11,7 +11,7 @@
     {{-- Left 6 cols: Cart & Checkout --}}
     <x-ui.card class="col-6">
         <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;margin-bottom:0.65rem;">
-            <div style="display:flex;flex:1;min-width:12rem;gap:0.35rem;align-items:center;">
+            <div style="display:flex;flex:1 1 11rem;min-width:0;gap:0.35rem;align-items:center;">
                 <select id="pos-customer" aria-label="POS Customer" class="erp-select"></select>
                 <button type="button" id="pos-add-customer-btn" class="erp-btn erp-btn-secondary erp-btn-sm" aria-label="Quick add customer" title="Add Customer">+</button>
             </div>
@@ -47,7 +47,7 @@
             </div>
 
             <div style="display:flex;flex-direction:column;gap:0.4rem;">
-                <div class="grid-3" style="gap:0.35rem;">
+                <div class="grid-3 pos-discount-row" style="gap:0.35rem;">
                     <select id="pos-disc-type" aria-label="Discount type" class="erp-select">
                         <option value="flat">Disc ৳</option>
                         <option value="percent">Disc %</option>
@@ -73,7 +73,7 @@
             </div>
         </div>
 
-        <div class="grid-3" style="gap:0.5rem;">
+        <div class="grid-3 pos-actions-grid" style="gap:0.5rem;">
             <button type="button" id="pos-hold-btn" class="erp-btn erp-btn-secondary">Hold</button>
             <button type="button" id="pos-pay-print-btn" class="erp-btn erp-btn-outline">Pay &amp; Print</button>
             <button type="button" id="pos-pay-save-btn" class="erp-btn erp-btn-primary">Pay &amp; Save</button>
@@ -82,11 +82,11 @@
 
     {{-- Right 6 cols: 4-Column Product Card Grid --}}
     <x-ui.card class="col-6">
-        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.75rem;">
+        <div class="erp-filter-bar" style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.75rem;">
             <select id="pos-type-filter" aria-label="Filter product type" class="erp-select" style="width:8rem;">
                 <option value="">All Types</option>
             </select>
-            <input id="pos-catalog-filter" type="search" placeholder="Filter catalog..." class="erp-input" style="flex:1;min-width:10rem;">
+            <input id="pos-catalog-filter" type="search" placeholder="Filter catalog..." class="erp-input" style="flex:1 1 9rem;min-width:0;">
             <button type="button" id="pos-instant-btn" class="erp-btn erp-btn-outline erp-btn-sm">Instant Purchase</button>
         </div>
         <div id="pos-catalog-area"></div>

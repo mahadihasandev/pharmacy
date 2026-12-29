@@ -247,16 +247,20 @@ window.ERP = (() => {
       localStorage.setItem('erp-sidebar', collapsed ? 'collapsed' : 'expanded');
     });
 
-    // Mobile drawer
+    // Mobile drawer (with aria-expanded, body scroll lock & Escape close)
     const drawer = document.getElementById('erp-mobile-drawer');
-    document.getElementById('erp-mobile-open')?.addEventListener('click', () => {
-      drawer?.classList.add('open');
-    });
-    document.getElementById('erp-mobile-close')?.addEventListener('click', () => {
-      drawer?.classList.remove('open');
-    });
-    drawer?.querySelector('.erp-mobile-backdrop')?.addEventListener('click', () => {
-      drawer.classList.remove('open');
+    const mobileOpenBtn = document.getElementById('erp-mobile-open');
+    const setDrawerOpen = (open) => {
+      if (!drawer) return;
+      drawer.classList.toggle('open', open);
+      mobileOpenBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.body.style.overflow = open ? 'hidden' : '';
+    };
+    mobileOpenBtn?.addEventListener('click', () => setDrawerOpen(true));
+    document.getElementById('erp-mobile-close')?.addEventListener('click', () => setDrawerOpen(false));
+    drawer?.querySelector('.erp-mobile-backdrop')?.addEventListener('click', () => setDrawerOpen(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawer?.classList.contains('open')) setDrawerOpen(false);
     });
 
     // Sign out
@@ -399,13 +403,22 @@ window.ERP = (() => {
       }
     };
 
-    // Hover prefetch into in-memory HTML cache for near-instant clicks
+    // Hover-intent prefetch (65ms debounce so brushing across links doesn't flood requests)
+    let hoverTimer = null;
     document.addEventListener('pointerenter', (e) => {
       const link = e.target instanceof Element ? e.target.closest('.erp-shell a[href^="/"]') : null;
       if (!link) return;
       const href = normalizeHref(link.getAttribute('href') || '');
-      if (!href || href === window.location.pathname + window.location.search) return;
-      fetchPageHtml(href);
+      if (!href || href === window.location.pathname + window.location.search || pageCache.has(href)) return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => {
+        if (!isNavigating) fetchPageHtml(href);
+      }, 65);
+    }, true);
+    document.addEventListener('pointerleave', (e) => {
+      if (e.target instanceof Element && e.target.closest('.erp-shell a[href^="/"]')) {
+        clearTimeout(hoverTimer);
+      }
     }, true);
 
     // Gently pre-warm top visible ERP routes during idle time (never competes with active clicks)
@@ -465,7 +478,8 @@ window.ERP = (() => {
         return;
       }
       e.preventDefault();
-      document.getElementById('erp-mobile-drawer')?.classList.remove('open');
+      clearTimeout(hoverTimer);
+      setDrawerOpen(false);
       navigateTo(href, true, link);
     });
 
@@ -491,6 +505,9 @@ window.ERP = (() => {
         const active = btn.getAttribute('data-tab') === key;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active && typeof btn.scrollIntoView === 'function') {
+          btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
       });
       panels.forEach((panel) => {
         panel.classList.toggle('hidden', panel.getAttribute('data-tab-panel') !== key);

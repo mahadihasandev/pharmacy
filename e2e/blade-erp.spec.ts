@@ -207,4 +207,62 @@ test.describe('Infinite Pharma Blade ERP Full Verification', () => {
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.getByText(/Filtered Net Sales:/)).toBeVisible();
   });
+
+  test('renders cleanly on mobile (375px) with zero horizontal overflow across all modules and working drawer', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Sign In to ERP' })).toBeVisible();
+
+    const assertNoOverflow = async (label: string) => {
+      const dims = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(dims.scrollWidth, `Horizontal overflow on ${label}`).toBeLessThanOrEqual(
+        dims.clientWidth,
+      );
+    };
+
+    await assertNoOverflow('login');
+
+    await page.getByRole('button', { name: 'Fill credentials' }).click();
+    await page.getByRole('button', { name: 'Sign In to ERP' }).click();
+    await expect(page.getByRole('button', { name: 'Open mobile navigation' })).toBeVisible();
+    await expect(page.locator('#erp-desktop-sidebar')).toBeHidden();
+    await assertNoOverflow('dashboard');
+
+    // Open mobile drawer, navigate via drawer link, verify drawer auto-closes
+    await page.getByRole('button', { name: 'Open mobile navigation' }).click();
+    const drawer = page.locator('#erp-mobile-drawer');
+    await expect(drawer).toHaveClass(/\bopen\b/);
+    await drawer.getByRole('link', { name: 'POS Terminal', exact: true }).click();
+    await expect(page).toHaveURL(/\/pos$/);
+    await expect(drawer).not.toHaveClass(/\bopen\b/);
+    await assertNoOverflow('pos');
+
+    const paths = [
+      '/sales',
+      '/sales?tab=collections',
+      '/purchases',
+      '/purchases?tab=create',
+      '/products',
+      '/inventory',
+      '/inventory?tab=adjustments',
+      '/parties',
+      '/parties?tab=supplier_payment',
+      '/accounting',
+      '/accounting?tab=vouchers',
+      '/reports',
+      '/accounts',
+      '/settings',
+    ];
+
+    for (const p of paths) {
+      await page.goto(p);
+      await expect(page.locator('#erp-page-content')).toBeVisible();
+      await assertNoOverflow(p);
+    }
+  });
 });

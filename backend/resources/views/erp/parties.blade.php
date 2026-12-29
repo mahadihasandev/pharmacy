@@ -29,8 +29,8 @@
             <div class="erp-field-group"><label class="erp-label">Payment Account *</label><select id="sp-acc" class="erp-select" required></select></div>
             <div class="erp-field-group"><label class="erp-label">Date *</label><input id="sp-date" type="date" class="erp-input" required></div>
             <div class="erp-field-group"><label class="erp-label">Amount *</label><input id="sp-amt" type="number" min="0.01" step="0.01" class="erp-input" required></div>
-            <div class="erp-field-group col-4"><label class="erp-label">Remarks</label><input id="sp-rem" class="erp-input"></div>
-            <div class="col-4" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Post Supplier Payment</button></div>
+            <div class="erp-field-group col-span-full"><label class="erp-label">Remarks</label><input id="sp-rem" class="erp-input"></div>
+            <div class="col-span-full" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Post Supplier Payment</button></div>
         </form>
     </x-ui.card>
     <x-ui.card title="Supplier Payments History"><div id="sp-history-box"></div></x-ui.card>

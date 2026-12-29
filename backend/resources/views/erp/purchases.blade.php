@@ -50,8 +50,8 @@
 
 <div data-tab-panel="requisitions" class="hidden" style="display:flex;flex-direction:column;gap:0.9rem;">
     <x-ui.card title="Generate Auto Requisition">
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.75rem;">
-            <div class="erp-field-group" style="min-width:14rem;"><label class="erp-label">Supplier</label><select id="req-supplier" class="erp-select"></select></div>
+        <div class="erp-filter-bar" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:0.75rem;">
+            <div class="erp-field-group" style="min-width:12rem;flex:1 1 12rem;"><label class="erp-label">Supplier</label><select id="req-supplier" class="erp-select"></select></div>
             <button type="button" id="req-load-btn" class="erp-btn erp-btn-outline">Load Low-Stock Candidates</button>
             <button type="button" id="req-save-btn" class="erp-btn erp-btn-primary hidden">Create Requisition</button>
         </div>

@@ -72,7 +72,7 @@ $offset = 0.0;
             <span>Daily Sales</span>
             <x-ui.badge tone="info">Today</x-ui.badge>
         </div>
-        <p class="font-display tabular-nums" style="margin:0.45rem 0 0.25rem;font-size:1.35rem;font-weight:700;">{{ $fmt($overview['today']['sale_net']) }}</p>
+        <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['sale_net']) }}</p>
         <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['today']['invoices_count'] }} invoices today</p>
     </a>
 
@@ -83,7 +83,7 @@ $offset = 0.0;
                 {{ $overview['today']['sale_profit'] >= 0 ? 'Rise' : 'Loss' }}
             </x-ui.badge>
         </div>
-        <p class="font-display tabular-nums" style="margin:0.45rem 0 0.25rem;font-size:1.35rem;font-weight:700;">{{ $fmt($overview['today']['sale_profit']) }}</p>
+        <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['sale_profit']) }}</p>
         <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">Discounts {{ $fmt($overview['today']['sale_discount']) }}</p>
     </a>
 
@@ -92,7 +92,7 @@ $offset = 0.0;
             <span>Month Expense</span>
             <x-ui.badge tone="warning">Posted</x-ui.badge>
         </div>
-        <p class="font-display tabular-nums" style="margin:0.45rem 0 0.25rem;font-size:1.35rem;font-weight:700;">{{ $fmt($overview['today']['month_expense']) }}</p>
+        <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['month_expense']) }}</p>
         <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">Purchases {{ $fmt($overview['monthly']['purchase']) }}</p>
     </a>
 
@@ -101,7 +101,7 @@ $offset = 0.0;
             <span>Items In Stock</span>
             <x-ui.badge tone="info">{{ $overview['alerts']['low_stock_count'] }} low</x-ui.badge>
         </div>
-        <p class="font-display tabular-nums" style="margin:0.45rem 0 0.25rem;font-size:1.35rem;font-weight:700;">{{ $overview['monthly']['total_products'] }} items</p>
+        <p class="font-display tabular-nums erp-kpi-value">{{ $overview['monthly']['total_products'] }} items</p>
         <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['alerts']['expiring_soon_count'] }} expiring soon</p>
     </a>
 </section>
@@ -116,7 +116,7 @@ $offset = 0.0;
                 <span style="display:inline-flex;align-items:center;gap:0.3rem;"><span style="width:8px;height:8px;border-radius:2px;background:#38bdf8;display:inline-block;"></span>Credit</span>
             </div>
         </x-slot:action>
-        <svg viewBox="0 0 440 175" style="width:100%;height:175px;overflow:visible;" role="img" aria-label="7-Day Cashflow Bar Chart">
+        <svg viewBox="0 0 440 175" class="erp-chart-svg" role="img" aria-label="7-Day Cashflow Bar Chart">
             @foreach([0, 0.33, 0.66, 1] as $tick)
                 @php $gy = round(148 - $tick * 118, 1); @endphp
                 <line x1="18" y1="{{ $gy }}" x2="430" y2="{{ $gy }}" stroke="currentColor" stroke-opacity="0.09" stroke-dasharray="3 3" />
@@ -140,7 +140,7 @@ $offset = 0.0;
 
     {{-- ONE Beautiful Smooth Line/Area Chart: 7-Day Net Sales Trend --}}
     <x-ui.card class="col-4" title="Sales Revenue Curve (7 Days)" subtitle="Smooth daily net sales trajectory">
-        <svg viewBox="0 0 440 175" style="width:100%;height:175px;overflow:visible;" role="img" aria-label="7-Day Sales Line Chart">
+        <svg viewBox="0 0 440 175" class="erp-chart-svg" role="img" aria-label="7-Day Sales Line Chart">
             <defs>
                 <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28" />

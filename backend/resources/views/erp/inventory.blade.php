@@ -18,7 +18,7 @@
 
 <div data-tab-panel="stock" style="display:flex;flex-direction:column;gap:0.75rem;">
     <div id="inv-summary" style="font-size:0.82rem;font-weight:600;color:var(--text-body);"></div>
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <div class="erp-filter-bar" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
         <select id="inv-status-filter" class="erp-select" style="width:11rem;">
             <option value="">All Stock</option>
             <option value="low">Low Stock</option>
@@ -38,7 +38,7 @@
             <div class="erp-field-group"><label class="erp-label">Direction *</label><select id="adj-dir" class="erp-select"><option value="in">Stock In (+)</option><option value="out">Stock Out (-)</option></select></div>
             <div class="erp-field-group"><label class="erp-label">Box Qty *</label><input id="adj-big" type="number" min="1" value="1" class="erp-input" required></div>
             <div class="erp-field-group"><label class="erp-label">Note</label><input id="adj-note" class="erp-input" placeholder="Damage / physical count"></div>
-            <div class="col-4" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Post Adjustment</button></div>
+            <div class="col-span-full" style="display:flex;justify-content:flex-end;"><button type="submit" class="erp-btn erp-btn-primary">Post Adjustment</button></div>
         </form>
     </x-ui.card>
     <x-ui.card title="Adjustment History"><div id="adj-list-box"></div></x-ui.card>
