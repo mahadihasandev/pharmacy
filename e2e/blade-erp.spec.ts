@@ -82,20 +82,17 @@ test.describe('Infinite Pharma Blade ERP Full Verification', () => {
     await header.getByRole('link', { name: 'POS Terminal' }).click();
     await expect(header.getByRole('link', { name: 'POS Terminal' })).toHaveClass(/\bactive\b/);
 
-    // Verify immediate navigation skeleton shows synchronously on link click and hides after target loads
-    await page.evaluate(() => {
-      sessionStorage.removeItem('__pw_nav_skel');
-      document.addEventListener('click', () => {
-        const el = document.getElementById('erp-nav-skeleton');
-        if (el && !el.classList.contains('hidden')) {
-          sessionStorage.setItem('__pw_nav_skel', '1');
-        }
-      });
+    // Verify navigation skeleton shows while fetching an uncached route and hides after swap
+    await page.route('**/inventory', async (route) => {
+      await new Promise((r) => setTimeout(r, 180));
+      await route.continue();
     });
+    await page.evaluate(() => (window as unknown as { ERP: { clearClientCache: () => void } }).ERP.clearClientCache());
     await sidebar.getByRole('link', { name: 'Stock & Batches', exact: true }).click();
+    await expect(page.locator('#erp-nav-skeleton')).toBeVisible();
     await expect(page).toHaveURL(/\/inventory$/);
-    expect(await page.evaluate(() => sessionStorage.getItem('__pw_nav_skel'))).toBe('1');
     await expect(page.locator('#erp-nav-skeleton')).toBeHidden();
+    await page.unroute('**/inventory');
   });
 
   test('verifies POS dual-unit & stacked discount math, hold/resume, and checkout', async ({

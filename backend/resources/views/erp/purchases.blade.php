@@ -63,45 +63,61 @@
 @push('scripts')
 <script>
 (() => {
-    let suppliers = [], products = [], accounts = [], rows = [], reqCandidates = [];
-    const tabCtl = ERP.initTabs('#pur-tabs');
+    const PAGE_INIT = @json($pageInit ?? null);
+    let suppliers = [], products = [], accounts = [], rows = [], reqCandidates = [], reqsLoaded = false;
     document.getElementById('pur-date').value = ERP.todayIso();
 
-    const loadAll = async () => {
-        document.getElementById('pur-list-box').innerHTML = ERP.skeletonTable(5, 7);
+    const renderPurchasesList = (pList) => {
+        document.getElementById('pur-list-box').innerHTML = !pList.length
+            ? ERP.emptyStateHtml('No purchases recorded', 'Switch to New Purchase to restock medicines from a supplier.')
+            : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Invoice</th><th>Date</th><th>Supplier</th><th class="text-center">Items</th><th class="text-right">Grand Total</th><th class="text-right">Paid</th><th class="text-right">Due</th></tr></thead><tbody>${pList.map(p => `<tr><td style="font-family:monospace;font-weight:600;">${ERP.esc(p.invoice_no)}</td><td>${ERP.esc(p.date)}</td><td>${ERP.esc(p.supplier_name)}</td><td class="text-center">${p.items_count}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(p.grand_total)}</td><td class="text-right tabular-nums">${ERP.money(p.paid_amount)}</td><td class="text-right"><span class="erp-badge ${p.due_amount > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.due_amount)}</span></td></tr>`).join('')}</tbody></table></div>`;
+    };
+
+    const hydrateBase = (pList, sList, prList, aList) => {
+        suppliers = sList || [];
+        products = prList || [];
+        accounts = aList || [];
+        const supOpts = suppliers.map(s => `<option value="${s.id}">${ERP.esc(s.name)}</option>`).join('');
+        document.getElementById('pur-supplier').innerHTML = supOpts;
+        document.getElementById('req-supplier').innerHTML = supOpts;
+        document.getElementById('pur-pay-acc').innerHTML = accounts.map(a => `<option value="${a.id}">${ERP.esc(a.name)}</option>`).join('');
+        renderPurchasesList(pList || []);
+        if (!rows.length && products.length) addRow();
+    };
+
+    const loadRequisitions = async () => {
+        reqsLoaded = true;
         document.getElementById('req-list-box').innerHTML = ERP.skeletonTable(4, 6);
         try {
-            const [pRes, rRes, sRes, prRes, aRes] = await Promise.all([
-                ERP.api('/api/v1/purchases'),
-                ERP.api('/api/v1/purchase-requisitions'),
-                ERP.api('/api/v1/parties?type=supplier'),
-                ERP.api('/api/v1/products?active_only=1&per_page=50'),
-                ERP.api('/api/v1/accounting/accounts?payment_only=1'),
-            ]);
-            suppliers = sRes.data || [];
-            products = prRes.data || [];
-            accounts = aRes.data || [];
-
-            const supOpts = suppliers.map(s => `<option value="${s.id}">${ERP.esc(s.name)}</option>`).join('');
-            document.getElementById('pur-supplier').innerHTML = supOpts;
-            document.getElementById('req-supplier').innerHTML = supOpts;
-            document.getElementById('pur-pay-acc').innerHTML = accounts.map(a => `<option value="${a.id}">${ERP.esc(a.name)}</option>`).join('');
-
-            const pList = pRes.data || [];
-            document.getElementById('pur-list-box').innerHTML = !pList.length
-                ? ERP.emptyStateHtml('No purchases recorded', 'Switch to New Purchase to restock medicines from a supplier.')
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Invoice</th><th>Date</th><th>Supplier</th><th class="text-center">Items</th><th class="text-right">Grand Total</th><th class="text-right">Paid</th><th class="text-right">Due</th></tr></thead><tbody>${pList.map(p => `<tr><td style="font-family:monospace;font-weight:600;">${ERP.esc(p.invoice_no)}</td><td>${ERP.esc(p.date)}</td><td>${ERP.esc(p.supplier_name)}</td><td class="text-center">${p.items_count}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(p.grand_total)}</td><td class="text-right tabular-nums">${ERP.money(p.paid_amount)}</td><td class="text-right"><span class="erp-badge ${p.due_amount > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.due_amount)}</span></td></tr>`).join('')}</tbody></table></div>`;
-
+            const rRes = await ERP.api('/api/v1/purchase-requisitions');
             const rList = rRes.data || [];
             document.getElementById('req-list-box').innerHTML = !rList.length
                 ? ERP.emptyStateHtml('No requisitions yet', 'Generate an auto requisition above.')
                 : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Requisition</th><th>Supplier</th><th>Date</th><th class="text-center">Items</th><th class="text-right">Total</th><th class="text-center">Status</th></tr></thead><tbody>${rList.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.invoice_no)}</td><td>${ERP.esc(r.supplier_name)}</td><td>${ERP.esc(r.date)}</td><td class="text-center">${r.items_count}</td><td class="text-right tabular-nums">${ERP.money(r.total_amount)}</td><td class="text-center"><span class="erp-badge tone-info">${ERP.esc(r.status)}</span></td></tr>`).join('')}</tbody></table></div>`;
-
-            if (!rows.length && products.length) addRow();
         } catch (err) {
             ERP.toast(ERP.firstError(err), 'error');
         }
     };
+
+    const loadAll = async () => {
+        document.getElementById('pur-list-box').innerHTML = ERP.skeletonTable(5, 7);
+        try {
+            const [pRes, sRes, prRes, aRes] = await Promise.all([
+                ERP.api('/api/v1/purchases'),
+                ERP.api('/api/v1/parties?type=supplier'),
+                ERP.api('/api/v1/products?active_only=1&per_page=50'),
+                ERP.api('/api/v1/accounting/accounts?payment_only=1'),
+            ]);
+            hydrateBase(pRes.data, sRes.data, prRes.data, aRes.data);
+            if (reqsLoaded) loadRequisitions();
+        } catch (err) {
+            ERP.toast(ERP.firstError(err), 'error');
+        }
+    };
+
+    const tabCtl = ERP.initTabs('#pur-tabs', (tab) => {
+        if (tab === 'requisitions' && !reqsLoaded) loadRequisitions();
+    });
 
     const recalcPurchase = () => {
         const gross = rows.reduce((s, r) => s + r.big_qty * r.unit_price, 0);
@@ -226,7 +242,11 @@
         }
     });
 
-    loadAll();
+    if (PAGE_INIT) {
+        hydrateBase(PAGE_INIT.purchases, PAGE_INIT.suppliers, PAGE_INIT.products, PAGE_INIT.accounts);
+    } else {
+        loadAll();
+    }
 })();
 </script>
 @endpush

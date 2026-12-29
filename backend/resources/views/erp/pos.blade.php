@@ -570,9 +570,9 @@
 
     window.addEventListener('keydown', (e) => {
         if (e.key === 'F1') { e.preventDefault(); resetCart(); ERP.toast('Cart cleared.', 'info'); }
-        if (e.key === 'F2') { e.preventDefault(); document.getElementById('pos-barcode-search').focus(); }
-        if (e.key === 'F4') { e.preventDefault(); document.getElementById('pos-disc-val').focus(); }
-    });
+        if (e.key === 'F2') { e.preventDefault(); document.getElementById('pos-barcode-search')?.focus(); }
+        if (e.key === 'F4') { e.preventDefault(); document.getElementById('pos-disc-val')?.focus(); }
+    }, { signal: ERP.pageSignal?.() });
 
     loadAll();
 })();

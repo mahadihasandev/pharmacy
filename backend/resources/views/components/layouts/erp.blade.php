@@ -208,6 +208,6 @@ $todayLabel = now()->format('d M Y');
 
 <div id="erp-toast-root" class="erp-toast-root" aria-live="polite"></div>
 <script src="{{ asset('erp/erp.js') }}?v={{ @filemtime(public_path('erp/erp.js')) ?: 1 }}"></script>
-@stack('scripts')
+<div id="erp-page-scripts" style="display:none;">@stack('scripts')</div>
 </body>
 </html>

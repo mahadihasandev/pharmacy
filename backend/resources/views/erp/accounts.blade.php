@@ -71,6 +71,7 @@
         accountant: { desig: 'Accounts Officer', perms: ['dashboard.view', 'accounting.manage', 'parties.manage', 'reports.view'] },
     };
 
+    const PAGE_INIT = @json($pageInit ?? null);
     let users = [], catalog = [], designations = [], selectedPerms = [];
     const currentUserId = {{ (int) $currentUser->id }};
 
@@ -93,45 +94,50 @@
         });
     };
 
+    const renderDirectory = (data) => {
+        const box = document.getElementById('emp-table-box');
+        users = data?.users || [];
+        catalog = data?.permissions_catalog || [];
+        designations = data?.designations || [];
+        document.getElementById('emp-designation').innerHTML = designations.map(d => `<option value="${ERP.esc(d)}">${ERP.esc(d)}</option>`).join('');
+
+        box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
+            <thead><tr><th>Employee</th><th>Designation</th><th>Role</th><th>Module Permissions</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>${users.map(u => `<tr>
+                <td><strong>${ERP.esc(u.name)}</strong><br><span style="font-size:0.72rem;color:var(--text-muted);">${ERP.esc(u.email)}</span></td>
+                <td>${ERP.esc(u.designation)}</td>
+                <td><span class="erp-badge ${u.role === 'admin' ? 'tone-accent' : 'tone-info'}">${ERP.esc(u.role)}</span></td>
+                <td>${u.role === 'admin' ? '<span class="erp-badge tone-success">Full Access (All Modules)</span>' : (u.permissions || []).slice(0, 3).map(k => `<span class="erp-badge tone-neutral">${ERP.esc(catalog.find(c => c.key === k)?.label || k)}</span>`).join(' ') + ((u.permissions || []).length > 3 ? ` <span class="erp-badge tone-info">+${u.permissions.length - 3} more</span>` : '')}</td>
+                <td><span class="erp-badge ${u.is_active ? 'tone-success' : 'tone-danger'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td class="text-right">
+                    <button type="button" class="erp-btn erp-btn-secondary erp-btn-xs" data-emp-edit="${u.id}">Edit</button>
+                    ${u.id !== currentUserId ? `<button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-emp-del="${u.id}" style="color:#e11d48;">Delete</button>` : ''}
+                </td>
+            </tr>`).join('')}</tbody>
+        </table></div>`;
+
+        box.querySelectorAll('[data-emp-edit]').forEach(btn => {
+            btn.addEventListener('click', () => openModal(users.find(x => x.id === Number(btn.getAttribute('data-emp-edit')))));
+        });
+        box.querySelectorAll('[data-emp-del]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                try {
+                    const r = await ERP.api(`/api/v1/settings/users/${btn.getAttribute('data-emp-del')}`, { method: 'DELETE' });
+                    ERP.toast(r.message);
+                    loadDirectory();
+                } catch (err) {
+                    ERP.toast(ERP.firstError(err), 'error');
+                }
+            });
+        });
+    };
+
     const loadDirectory = async () => {
         const box = document.getElementById('emp-table-box');
         box.innerHTML = ERP.skeletonTable(5, 6);
         try {
             const res = await ERP.api('/api/v1/settings/users');
-            users = res.data?.users || [];
-            catalog = res.data?.permissions_catalog || [];
-            designations = res.data?.designations || [];
-            document.getElementById('emp-designation').innerHTML = designations.map(d => `<option value="${ERP.esc(d)}">${ERP.esc(d)}</option>`).join('');
-
-            box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
-                <thead><tr><th>Employee</th><th>Designation</th><th>Role</th><th>Module Permissions</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
-                <tbody>${users.map(u => `<tr>
-                    <td><strong>${ERP.esc(u.name)}</strong><br><span style="font-size:0.72rem;color:var(--text-muted);">${ERP.esc(u.email)}</span></td>
-                    <td>${ERP.esc(u.designation)}</td>
-                    <td><span class="erp-badge ${u.role === 'admin' ? 'tone-accent' : 'tone-info'}">${ERP.esc(u.role)}</span></td>
-                    <td>${u.role === 'admin' ? '<span class="erp-badge tone-success">Full Access (All Modules)</span>' : (u.permissions || []).slice(0, 3).map(k => `<span class="erp-badge tone-neutral">${ERP.esc(catalog.find(c => c.key === k)?.label || k)}</span>`).join(' ') + ((u.permissions || []).length > 3 ? ` <span class="erp-badge tone-info">+${u.permissions.length - 3} more</span>` : '')}</td>
-                    <td><span class="erp-badge ${u.is_active ? 'tone-success' : 'tone-danger'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
-                    <td class="text-right">
-                        <button type="button" class="erp-btn erp-btn-secondary erp-btn-xs" data-emp-edit="${u.id}">Edit</button>
-                        ${u.id !== currentUserId ? `<button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-emp-del="${u.id}" style="color:#e11d48;">Delete</button>` : ''}
-                    </td>
-                </tr>`).join('')}</tbody>
-            </table></div>`;
-
-            box.querySelectorAll('[data-emp-edit]').forEach(btn => {
-                btn.addEventListener('click', () => openModal(users.find(x => x.id === Number(btn.getAttribute('data-emp-edit')))));
-            });
-            box.querySelectorAll('[data-emp-del]').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    try {
-                        const r = await ERP.api(`/api/v1/settings/users/${btn.getAttribute('data-emp-del')}`, { method: 'DELETE' });
-                        ERP.toast(r.message);
-                        loadDirectory();
-                    } catch (err) {
-                        ERP.toast(ERP.firstError(err), 'error');
-                    }
-                });
-            });
+            renderDirectory(res.data || {});
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load employee directory', ERP.firstError(err));
         }
@@ -195,7 +201,11 @@
         }, 'Saving...');
     });
 
-    loadDirectory();
+    if (PAGE_INIT) {
+        renderDirectory(PAGE_INIT);
+    } else {
+        loadDirectory();
+    }
 })();
 </script>
 @endpush

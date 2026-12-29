@@ -52,7 +52,17 @@
 @push('scripts')
 <script>
 (() => {
-    ERP.initTabs('#inv-tabs');
+    const PAGE_INIT = @json($pageInit ?? null);
+    let batchesLoaded = false, adjLoaded = false, prodsLoaded = false;
+
+    const renderStock = (rows) => {
+        const box = document.getElementById('inv-stock-box');
+        const totalMrp = rows.reduce((acc, r) => acc + Number(r.mrp_stock_value || 0), 0);
+        document.getElementById('inv-summary').innerHTML = `Total MRP Valuation: <strong class="tabular-nums" style="color:var(--accent);">${ERP.money(totalMrp)}</strong> (${rows.length} medicines)`;
+        box.innerHTML = !rows.length
+            ? ERP.emptyStateHtml('No matching stock records')
+            : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Medicine</th><th>Supplier</th><th class="text-center">Stock</th><th class="text-right">MRP</th><th class="text-right">Valuation</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${ERP.esc(r.name)}</strong> <span style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(r.code)}</span></td><td>${ERP.esc(r.supplier_name)}</td><td class="text-center"><span class="erp-badge ${r.is_low_stock ? 'tone-danger' : 'tone-success'}">${r.big_stock_float} ${ERP.esc(r.big_unit)}</span></td><td class="text-right tabular-nums">${ERP.money(r.mrp)}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(r.mrp_stock_value)}</td></tr>`).join('')}</tbody></table></div>`;
+    };
 
     const loadStock = async () => {
         const q = new URLSearchParams();
@@ -64,43 +74,50 @@
         box.innerHTML = ERP.skeletonTable(6, 5);
         try {
             const res = await ERP.api(`/api/v1/inventory/stock-in-hand?${q.toString()}`);
-            const rows = res.data || [];
-            const totalMrp = rows.reduce((acc, r) => acc + Number(r.mrp_stock_value || 0), 0);
-            document.getElementById('inv-summary').innerHTML = `Total MRP Valuation: <strong class="tabular-nums" style="color:var(--accent);">${ERP.money(totalMrp)}</strong> (${rows.length} medicines)`;
-            box.innerHTML = !rows.length
-                ? ERP.emptyStateHtml('No matching stock records')
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Medicine</th><th>Supplier</th><th class="text-center">Stock</th><th class="text-right">MRP</th><th class="text-right">Valuation</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${ERP.esc(r.name)}</strong> <span style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(r.code)}</span></td><td>${ERP.esc(r.supplier_name)}</td><td class="text-center"><span class="erp-badge ${r.is_low_stock ? 'tone-danger' : 'tone-success'}">${r.big_stock_float} ${ERP.esc(r.big_unit)}</span></td><td class="text-right tabular-nums">${ERP.money(r.mrp)}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(r.mrp_stock_value)}</td></tr>`).join('')}</tbody></table></div>`;
+            renderStock(res.data || []);
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load stock', ERP.firstError(err));
         }
     };
 
-    const loadSecondary = async () => {
-        document.getElementById('inv-batches-box').innerHTML = ERP.skeletonTable(5, 5);
-        document.getElementById('adj-list-box').innerHTML = ERP.skeletonTable(4, 5);
+    const loadBatches = async () => {
+        batchesLoaded = true;
+        const box = document.getElementById('inv-batches-box');
+        box.innerHTML = ERP.skeletonTable(5, 5);
         try {
-            const [bRes, aRes, pRes] = await Promise.all([
-                ERP.api('/api/v1/inventory/batch-details?only_available=1'),
-                ERP.api('/api/v1/inventory/adjustments'),
-                ERP.api('/api/v1/products?per_page=50'),
-            ]);
+            const bRes = await ERP.api('/api/v1/inventory/batch-details?only_available=1');
             const batches = bRes.data || [];
-            document.getElementById('inv-batches-box').innerHTML = !batches.length
+            box.innerHTML = !batches.length
                 ? ERP.emptyStateHtml('No active batches')
                 : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Medicine</th><th>Batch</th><th>Expiry Date</th><th class="text-center">Remaining</th><th class="text-center">Status</th></tr></thead><tbody>${batches.map(b => `<tr><td><strong>${ERP.esc(b.product_name)}</strong></td><td style="font-family:monospace;">${ERP.esc(b.batch_no)}</td><td>${ERP.esc(b.expiry_date || '-')}</td><td class="text-center tabular-nums">${b.remaining_big_qty}</td><td class="text-center"><span class="erp-badge ${b.expiry_status === 'expired' ? 'tone-danger' : b.expiry_status === 'expiring_soon' ? 'tone-warning' : 'tone-success'}">${ERP.esc(b.expiry_status)}</span></td></tr>`).join('')}</tbody></table></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load batches', ERP.firstError(err));
+        }
+    };
 
+    const ensureProducts = async () => {
+        if (prodsLoaded) return;
+        prodsLoaded = true;
+        const pRes = await ERP.api('/api/v1/products?per_page=50');
+        const prods = pRes.data || [];
+        const opts = prods.map(p => `<option value="${p.id}">${ERP.esc(p.name)} (${ERP.esc(p.code)})</option>`).join('');
+        document.getElementById('adj-prod').innerHTML = opts;
+        document.getElementById('led-prod').innerHTML = opts;
+        return prods;
+    };
+
+    const loadAdjustments = async () => {
+        adjLoaded = true;
+        const box = document.getElementById('adj-list-box');
+        box.innerHTML = ERP.skeletonTable(4, 5);
+        try {
+            const [aRes] = await Promise.all([ERP.api('/api/v1/inventory/adjustments'), ensureProducts()]);
             const adjs = aRes.data || [];
-            document.getElementById('adj-list-box').innerHTML = !adjs.length
+            box.innerHTML = !adjs.length
                 ? ERP.emptyStateHtml('No adjustments posted')
                 : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Ref</th><th>Date</th><th>Type</th><th>Note</th><th class="text-center">Lines</th></tr></thead><tbody>${adjs.map(a => `<tr><td style="font-family:monospace;">${ERP.esc(a.invoice_no)}</td><td>${ERP.esc(a.date)}</td><td>${ERP.esc(a.type)}</td><td>${ERP.esc(a.note || '-')}</td><td class="text-center">${a.items_count}</td></tr>`).join('')}</tbody></table></div>`;
-
-            const prods = pRes.data || [];
-            const opts = prods.map(p => `<option value="${p.id}">${ERP.esc(p.name)} (${ERP.esc(p.code)})</option>`).join('');
-            document.getElementById('adj-prod').innerHTML = opts;
-            document.getElementById('led-prod').innerHTML = opts;
-            if (prods[0]) loadLedger(prods[0].id);
         } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
+            box.innerHTML = ERP.errorStateHtml('Failed to load adjustments', ERP.firstError(err));
         }
     };
 
@@ -117,6 +134,16 @@
             box.innerHTML = ERP.errorStateHtml('Failed to load item ledger', ERP.firstError(err));
         }
     };
+
+    ERP.initTabs('#inv-tabs', async (tab) => {
+        if (tab === 'batches' && !batchesLoaded) loadBatches();
+        if (tab === 'adjustments' && !adjLoaded) loadAdjustments();
+        if (tab === 'ledger') {
+            await ensureProducts();
+            const pid = document.getElementById('led-prod').value;
+            if (pid) loadLedger(pid);
+        }
+    });
 
     document.getElementById('inv-status-filter').addEventListener('change', loadStock);
     document.getElementById('inv-search').addEventListener('input', ERP.debounce(loadStock, 250));
@@ -139,15 +166,19 @@
                 },
             });
             ERP.toast(res.message);
+            batchesLoaded = false;
             loadStock();
-            loadSecondary();
+            loadAdjustments();
         } catch (err) {
             ERP.toast(ERP.firstError(err), 'error');
         }
     });
 
-    loadStock();
-    loadSecondary();
+    if (PAGE_INIT?.stock) {
+        renderStock(PAGE_INIT.stock);
+    } else {
+        loadStock();
+    }
 })();
 </script>
 @endpush

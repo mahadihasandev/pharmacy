@@ -25,7 +25,7 @@
 @push('scripts')
 <script>
 (() => {
-    ERP.initTabs('#rep-tabs');
+    let stockAlertLoaded = false, dueLoaded = false;
 
     const loadSalesProfit = async () => {
         const box = document.getElementById('rep-sp-box');
@@ -45,27 +45,40 @@
         }
     };
 
-    const loadOtherReports = async () => {
-        document.getElementById('rep-sa-box').innerHTML = ERP.skeletonTable(5, 5);
-        document.getElementById('rep-due-box').innerHTML = ERP.skeletonTable(5, 3);
+    const loadStockAlerts = async () => {
+        stockAlertLoaded = true;
+        const box = document.getElementById('rep-sa-box');
+        box.innerHTML = ERP.skeletonTable(5, 5);
         try {
-            const [saRes, dueRes] = await Promise.all([ERP.api('/api/v1/reports/stock-alert'), ERP.api('/api/v1/reports/due-customers')]);
-            const sa = saRes.data || [];
-            document.getElementById('rep-sa-box').innerHTML = !sa.length
+            const sa = (await ERP.api('/api/v1/reports/stock-alert')).data || [];
+            box.innerHTML = !sa.length
                 ? ERP.emptyStateHtml('No low-stock alerts')
                 : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Code</th><th>Medicine</th><th>Supplier</th><th class="text-center">Available</th><th class="text-center">Alert At</th></tr></thead><tbody>${sa.map(s => `<tr><td style="font-family:monospace;">${ERP.esc(s.code)}</td><td><strong>${ERP.esc(s.name)}</strong></td><td>${ERP.esc(s.supplier_name)}</td><td class="text-center"><span class="erp-badge tone-danger">${s.available_quantity} ${ERP.esc(s.unit)}</span></td><td class="text-center">${s.alert_quantity}</td></tr>`).join('')}</tbody></table></div>`;
-
-            const dues = dueRes.data || [];
-            document.getElementById('rep-due-box').innerHTML = !dues.length
-                ? ERP.emptyStateHtml('No customer dues')
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Customer</th><th>Mobile</th><th class="text-right">Due Balance</th></tr></thead><tbody>${dues.map(d => `<tr><td><strong>${ERP.esc(d.name)}</strong></td><td>${ERP.esc(d.mobile || '-')}</td><td class="text-right"><span class="erp-badge tone-warning">${ERP.money(d.due_amount)}</span></td></tr>`).join('')}</tbody></table></div>`;
         } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
+            box.innerHTML = ERP.errorStateHtml('Failed to load stock alerts', ERP.firstError(err));
         }
     };
 
+    const loadDueCustomers = async () => {
+        dueLoaded = true;
+        const box = document.getElementById('rep-due-box');
+        box.innerHTML = ERP.skeletonTable(5, 3);
+        try {
+            const dues = (await ERP.api('/api/v1/reports/due-customers')).data || [];
+            box.innerHTML = !dues.length
+                ? ERP.emptyStateHtml('No customer dues')
+                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Customer</th><th>Mobile</th><th class="text-right">Due Balance</th></tr></thead><tbody>${dues.map(d => `<tr><td><strong>${ERP.esc(d.name)}</strong></td><td>${ERP.esc(d.mobile || '-')}</td><td class="text-right"><span class="erp-badge tone-warning">${ERP.money(d.due_amount)}</span></td></tr>`).join('')}</tbody></table></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load due customers', ERP.firstError(err));
+        }
+    };
+
+    ERP.initTabs('#rep-tabs', (tab) => {
+        if (tab === 'stock_alert' && !stockAlertLoaded) loadStockAlerts();
+        if (tab === 'due_customers' && !dueLoaded) loadDueCustomers();
+    });
+
     loadSalesProfit();
-    loadOtherReports();
 })();
 </script>
 @endpush

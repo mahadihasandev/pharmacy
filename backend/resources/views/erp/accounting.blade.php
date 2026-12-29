@@ -52,9 +52,10 @@
 @push('scripts')
 <script>
 (() => {
+    const PAGE_INIT = @json($pageInit ?? null);
     let accounts = [], vLines = [];
+    const loaded = { vouchers: false, trial: false, income: false, balance: false, ledger: false };
     document.getElementById('v-date').value = ERP.todayIso();
-    ERP.initTabs('#acc-tabs');
 
     const renderVoucherLines = () => {
         const accOpts = (sel) => accounts.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${ERP.esc(a.code)} · ${ERP.esc(a.name)}</option>`).join('');
@@ -93,56 +94,74 @@
         recalc();
     };
 
-    const loadAll = async () => {
-        document.getElementById('acc-coa-box').innerHTML = ERP.skeletonTable(5, 3);
-        document.getElementById('v-list-box').innerHTML = ERP.skeletonTable(4, 5);
-        document.getElementById('acc-trial-box').innerHTML = ERP.skeletonTable(5, 5);
-        document.getElementById('acc-income-box').innerHTML = ERP.skeletonTable(5, 2);
-        document.getElementById('acc-balance-box').innerHTML = ERP.skeletonTable(5, 2);
+    const hydrateBase = (coaData, accData) => {
+        accounts = accData || [];
+        if (!vLines.length && accounts.length) {
+            vLines = [{ account_id: accounts[0].id, debit: 0, credit: 0 }, { account_id: accounts[0].id, debit: 0, credit: 0 }];
+        }
+        renderVoucherLines();
+        document.getElementById('acc-led-sel').innerHTML = accounts.map(a => `<option value="${a.id}">${ERP.esc(a.code)} · ${ERP.esc(a.name)}</option>`).join('');
+        document.getElementById('acc-coa-box').innerHTML = `<div class="grid-2">${(coaData || []).map(g => `
+            <div class="erp-card">
+                <div class="erp-card-head"><h3 class="erp-card-title">${ERP.esc(g.name)}</h3><span class="erp-badge tone-info">${ERP.esc(g.balance_type)}</span></div>
+                <div class="erp-card-body">${g.controls.map(c => `<p style="margin:0.4rem 0 0.2rem;font-size:0.75rem;font-weight:700;">${ERP.esc(c.name)}</p>${c.subsidiaries.map(s => `<ul style="margin:0 0 0.35rem 1rem;padding:0;font-size:0.74rem;">${s.accounts.map(a => `<li><span style="font-family:monospace;">${ERP.esc(a.code)}</span> ${ERP.esc(a.name)} — <strong>${ERP.money(a.balance)}</strong></li>`).join('')}</ul>`).join('')}`).join('')}</div>
+            </div>`).join('')}</div>`;
+    };
+
+    const loadVouchers = async () => {
+        loaded.vouchers = true;
+        const box = document.getElementById('v-list-box');
+        box.innerHTML = ERP.skeletonTable(4, 5);
         try {
-            const [coaRes, accRes, vRes, tbRes, incRes, bsRes] = await Promise.all([
-                ERP.api('/api/v1/accounting/coa'),
-                ERP.api('/api/v1/accounting/accounts'),
-                ERP.api('/api/v1/accounting/vouchers'),
-                ERP.api('/api/v1/accounting/trial-balance'),
-                ERP.api('/api/v1/accounting/income-statement'),
-                ERP.api('/api/v1/accounting/balance-sheet'),
-            ]);
-            accounts = accRes.data || [];
-            if (!vLines.length && accounts.length) {
-                vLines = [{ account_id: accounts[0].id, debit: 0, credit: 0 }, { account_id: accounts[0].id, debit: 0, credit: 0 }];
-            }
-            renderVoucherLines();
-
-            document.getElementById('acc-led-sel').innerHTML = accounts.map(a => `<option value="${a.id}">${ERP.esc(a.code)} · ${ERP.esc(a.name)}</option>`).join('');
-            if (accounts[0]) loadLedger(accounts[0].id);
-
-            document.getElementById('acc-coa-box').innerHTML = `<div class="grid-2">${(coaRes.data || []).map(g => `
-                <div class="erp-card">
-                    <div class="erp-card-head"><h3 class="erp-card-title">${ERP.esc(g.name)}</h3><span class="erp-badge tone-info">${ERP.esc(g.balance_type)}</span></div>
-                    <div class="erp-card-body">${g.controls.map(c => `<p style="margin:0.4rem 0 0.2rem;font-size:0.75rem;font-weight:700;">${ERP.esc(c.name)}</p>${c.subsidiaries.map(s => `<ul style="margin:0 0 0.35rem 1rem;padding:0;font-size:0.74rem;">${s.accounts.map(a => `<li><span style="font-family:monospace;">${ERP.esc(a.code)}</span> ${ERP.esc(a.name)} — <strong>${ERP.money(a.balance)}</strong></li>`).join('')}</ul>`).join('')}`).join('')}</div>
-                </div>`).join('')}</div>`;
-
+            const vRes = await ERP.api('/api/v1/accounting/vouchers');
             const vRows = vRes.data || [];
-            document.getElementById('v-list-box').innerHTML = !vRows.length ? ERP.emptyStateHtml('No vouchers') : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Voucher No</th><th>Type</th><th>Date</th><th>Narration</th><th class="text-right">Amount</th></tr></thead><tbody>${vRows.map(v => `<tr><td style="font-family:monospace;font-weight:600;">${ERP.esc(v.invoice_no)}</td><td><span class="erp-badge tone-info">${ERP.esc(v.voucher_type)}</span></td><td>${ERP.esc(v.date)}</td><td>${ERP.esc(v.narration || '-')}</td><td class="text-right tabular-nums">${ERP.money(v.total_amount)}</td></tr>`).join('')}</tbody></table></div>`;
+            box.innerHTML = !vRows.length ? ERP.emptyStateHtml('No vouchers') : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Voucher No</th><th>Type</th><th>Date</th><th>Narration</th><th class="text-right">Amount</th></tr></thead><tbody>${vRows.map(v => `<tr><td style="font-family:monospace;font-weight:600;">${ERP.esc(v.invoice_no)}</td><td><span class="erp-badge tone-info">${ERP.esc(v.voucher_type)}</span></td><td>${ERP.esc(v.date)}</td><td>${ERP.esc(v.narration || '-')}</td><td class="text-right tabular-nums">${ERP.money(v.total_amount)}</td></tr>`).join('')}</tbody></table></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load vouchers', ERP.firstError(err));
+        }
+    };
 
-            const tb = tbRes.data;
-            document.getElementById('acc-trial-box').innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Trial Balance Total: DR ${ERP.money(tb.total_debit)} | CR ${ERP.money(tb.total_credit)}</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Code</th><th>Account</th><th>Group</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>${tb.rows.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.code)}</td><td>${ERP.esc(r.name)}</td><td>${ERP.esc(r.group)}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+    const loadTrial = async () => {
+        loaded.trial = true;
+        const box = document.getElementById('acc-trial-box');
+        box.innerHTML = ERP.skeletonTable(5, 5);
+        try {
+            const tb = (await ERP.api('/api/v1/accounting/trial-balance')).data;
+            box.innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Trial Balance Total: DR ${ERP.money(tb.total_debit)} | CR ${ERP.money(tb.total_credit)}</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Code</th><th>Account</th><th>Group</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>${tb.rows.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.code)}</td><td>${ERP.esc(r.name)}</td><td>${ERP.esc(r.group)}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load trial balance', ERP.firstError(err));
+        }
+    };
 
-            const inc = incRes.data;
-            document.getElementById('acc-income-box').innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Income Statement</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><tbody>${inc.lines.map(l => `<tr><td style="font-weight:${l.type === 'total' || l.type === 'subtotal' ? 700 : 500};">${ERP.esc(l.label)}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(l.amount)}</td></tr>`).join('')}<tr><td><strong>Net Profit / (Loss)</strong></td><td class="text-right tabular-nums"><strong>${ERP.money(inc.net_profit)}</strong></td></tr></tbody></table></div></div></div>`;
+    const loadIncome = async () => {
+        loaded.income = true;
+        const box = document.getElementById('acc-income-box');
+        box.innerHTML = ERP.skeletonTable(5, 2);
+        try {
+            const inc = (await ERP.api('/api/v1/accounting/income-statement')).data;
+            box.innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Income Statement</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><tbody>${inc.lines.map(l => `<tr><td style="font-weight:${l.type === 'total' || l.type === 'subtotal' ? 700 : 500};">${ERP.esc(l.label)}</td><td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(l.amount)}</td></tr>`).join('')}<tr><td><strong>Net Profit / (Loss)</strong></td><td class="text-right tabular-nums"><strong>${ERP.money(inc.net_profit)}</strong></td></tr></tbody></table></div></div></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load income statement', ERP.firstError(err));
+        }
+    };
 
-            const bs = bsRes.data;
-            document.getElementById('acc-balance-box').innerHTML = `<div class="grid-2">
+    const loadBalance = async () => {
+        loaded.balance = true;
+        const box = document.getElementById('acc-balance-box');
+        box.innerHTML = ERP.skeletonTable(5, 2);
+        try {
+            const bs = (await ERP.api('/api/v1/accounting/balance-sheet')).data;
+            box.innerHTML = `<div class="grid-2">
                 <div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Assets (${ERP.money(bs.total_assets)})</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><tbody>${bs.assets.map(a => `<tr><td>${ERP.esc(a.name)}</td><td class="text-right tabular-nums">${ERP.money(a.balance)}</td></tr>`).join('')}</tbody></table></div></div></div>
                 <div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Liabilities &amp; Owners Equity (${ERP.money(bs.total_liabilities_and_equity)})</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><tbody>${[...bs.liabilities, ...bs.equity].map(l => `<tr><td>${ERP.esc(l.name)}</td><td class="text-right tabular-nums">${ERP.money(l.balance)}</td></tr>`).join('')}</tbody></table></div></div></div>
             </div>`;
         } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
+            box.innerHTML = ERP.errorStateHtml('Failed to load balance sheet', ERP.firstError(err));
         }
     };
 
     const loadLedger = async (id) => {
+        loaded.ledger = true;
         const box = document.getElementById('acc-led-box');
         box.innerHTML = ERP.skeletonTable(5, 6);
         try {
@@ -155,6 +174,21 @@
             box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-right">Dr.</th><th class="text-right">Cr.</th><th class="text-right">Balance</th></tr></thead><tbody>${d.rows.map(r => `<tr><td>${ERP.esc(r.date)}</td><td style="font-family:monospace;">${ERP.esc(r.voucher_no)}</td><td>${ERP.esc(r.narration || '-')}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td><td class="text-right tabular-nums"><strong>${ERP.money(r.balance)}</strong></td></tr>`).join('')}</tbody></table></div>`;
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load account ledger', ERP.firstError(err));
+        }
+    };
+
+    const loadAll = async () => {
+        Object.keys(loaded).forEach(k => { loaded[k] = false; });
+        document.getElementById('acc-coa-box').innerHTML = ERP.skeletonTable(5, 3);
+        try {
+            const [coaRes, accRes] = await Promise.all([
+                ERP.api('/api/v1/accounting/coa'),
+                ERP.api('/api/v1/accounting/accounts'),
+            ]);
+            hydrateBase(coaRes.data, accRes.data);
+            loadVouchers();
+        } catch (err) {
+            ERP.toast(ERP.firstError(err), 'error');
         }
     };
 
@@ -188,7 +222,19 @@
         }, 'Posting...');
     });
 
-    loadAll();
+    if (PAGE_INIT) {
+        hydrateBase(PAGE_INIT.coa, PAGE_INIT.accounts);
+    } else {
+        loadAll();
+    }
+
+    ERP.initTabs('#acc-tabs', (tab) => {
+        if (tab === 'vouchers' && !loaded.vouchers) loadVouchers();
+        if (tab === 'trial' && !loaded.trial) loadTrial();
+        if (tab === 'income' && !loaded.income) loadIncome();
+        if (tab === 'balance' && !loaded.balance) loadBalance();
+        if (tab === 'ledger' && !loaded.ledger && accounts[0]) loadLedger(accounts[0].id);
+    });
 })();
 </script>
 @endpush

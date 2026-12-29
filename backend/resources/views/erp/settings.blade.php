@@ -55,21 +55,27 @@ $tabs = $canManageSettings
 @push('scripts')
 <script>
 (() => {
+    const PAGE_INIT = @json($pageInit ?? null);
     ERP.initTabs('#set-tabs');
     const canManage = {{ $canManageSettings ? 'true' : 'false' }};
 
+    const hydrateCompany = (c) => {
+        document.getElementById('co-name').value = c.name || '';
+        document.getElementById('co-type').value = c.business_type || '';
+        document.getElementById('co-phone').value = c.phone || '';
+        document.getElementById('co-email').value = c.email || '';
+        document.getElementById('co-cur').value = c.currency_symbol || '৳';
+        document.getElementById('co-vat').value = c.vat_no || '';
+        document.getElementById('co-addr').value = c.address || '';
+        document.getElementById('co-note').value = c.sale_note || '';
+    };
+
     if (canManage) {
-        ERP.api('/api/v1/settings/company').then(res => {
-            const c = res.data || {};
-            document.getElementById('co-name').value = c.name || '';
-            document.getElementById('co-type').value = c.business_type || '';
-            document.getElementById('co-phone').value = c.phone || '';
-            document.getElementById('co-email').value = c.email || '';
-            document.getElementById('co-cur').value = c.currency_symbol || '৳';
-            document.getElementById('co-vat').value = c.vat_no || '';
-            document.getElementById('co-addr').value = c.address || '';
-            document.getElementById('co-note').value = c.sale_note || '';
-        }).catch(() => {});
+        if (PAGE_INIT?.company) {
+            hydrateCompany(PAGE_INIT.company);
+        } else {
+            ERP.api('/api/v1/settings/company').then(res => hydrateCompany(res.data || {})).catch(() => {});
+        }
 
         document.getElementById('comp-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();

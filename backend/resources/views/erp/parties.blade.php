@@ -51,34 +51,29 @@
 @push('scripts')
 <script>
 (() => {
-    let activeTab = 'customer';
+    const PAGE_INIT = @json($pageInit ?? null);
+    let activeTab = 'customer', paymentsLoaded = false;
     document.getElementById('sp-date').value = ERP.todayIso();
-    ERP.initTabs('#parties-tabs', (k) => {
-        activeTab = k === 'supplier' ? 'supplier' : 'customer';
-        document.getElementById('party-new-btn').textContent = `+ Add ${activeTab === 'supplier' ? 'Supplier' : 'Customer'}`;
-    });
 
-    const loadAll = async () => {
-        document.getElementById('parties-cust-box').innerHTML = ERP.skeletonTable(5, 5);
-        document.getElementById('parties-sup-box').innerHTML = ERP.skeletonTable(4, 5);
+    const renderPartyTable = (rows, label) => !rows.length
+        ? ERP.emptyStateHtml(`No ${label.toLowerCase()} yet`)
+        : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>COA Code</th><th class="text-right">${label === 'Suppliers' ? 'Payable Due' : 'Receivable Due'}</th></tr></thead><tbody>${rows.map(p => `<tr><td><strong>${ERP.esc(p.name)}</strong></td><td>${ERP.esc(p.mobile || '-')}</td><td>${ERP.esc(p.address || '-')}</td><td style="font-family:monospace;">${ERP.esc(p.account?.code || 'Walk-in')}</td><td class="text-right"><span class="erp-badge ${p.current_due > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.current_due)}</span></td></tr>`).join('')}</tbody></table></div>`;
+
+    const hydrateParties = (customers, suppliers) => {
+        document.getElementById('parties-cust-box').innerHTML = renderPartyTable(customers || [], 'Customers');
+        document.getElementById('parties-sup-box').innerHTML = renderPartyTable(suppliers || [], 'Suppliers');
+        document.getElementById('sp-supplier').innerHTML = (suppliers || []).map(s => `<option value="${s.id}">${ERP.esc(s.name)} (Due: ${ERP.money(s.current_due)})</option>`).join('');
+    };
+
+    const loadSupplierPayments = async () => {
+        paymentsLoaded = true;
         document.getElementById('sp-history-box').innerHTML = ERP.skeletonTable(4, 5);
         try {
-            const [cRes, sRes, spRes, aRes] = await Promise.all([
-                ERP.api('/api/v1/parties?type=customer'),
-                ERP.api('/api/v1/parties?type=supplier'),
+            const [spRes, aRes] = await Promise.all([
                 ERP.api('/api/v1/party-payments?direction=supplier_payment'),
                 ERP.api('/api/v1/accounting/accounts?payment_only=1'),
             ]);
-            const renderPartyTable = (rows, label) => !rows.length
-                ? ERP.emptyStateHtml(`No ${label.toLowerCase()} yet`)
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>COA Code</th><th class="text-right">${label === 'Suppliers' ? 'Payable Due' : 'Receivable Due'}</th></tr></thead><tbody>${rows.map(p => `<tr><td><strong>${ERP.esc(p.name)}</strong></td><td>${ERP.esc(p.mobile || '-')}</td><td>${ERP.esc(p.address || '-')}</td><td style="font-family:monospace;">${ERP.esc(p.account?.code || 'Walk-in')}</td><td class="text-right"><span class="erp-badge ${p.current_due > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.current_due)}</span></td></tr>`).join('')}</tbody></table></div>`;
-
-            document.getElementById('parties-cust-box').innerHTML = renderPartyTable(cRes.data || [], 'Customers');
-            document.getElementById('parties-sup-box').innerHTML = renderPartyTable(sRes.data || [], 'Suppliers');
-
-            document.getElementById('sp-supplier').innerHTML = (sRes.data || []).map(s => `<option value="${s.id}">${ERP.esc(s.name)} (Due: ${ERP.money(s.current_due)})</option>`).join('');
             document.getElementById('sp-acc').innerHTML = (aRes.data || []).map(a => `<option value="${a.id}">${ERP.esc(a.name)}</option>`).join('');
-
             const spRows = spRes.data || [];
             document.getElementById('sp-history-box').innerHTML = !spRows.length
                 ? ERP.emptyStateHtml('No supplier payments recorded')
@@ -87,6 +82,27 @@
             ERP.toast(ERP.firstError(err), 'error');
         }
     };
+
+    const loadAll = async () => {
+        document.getElementById('parties-cust-box').innerHTML = ERP.skeletonTable(5, 5);
+        document.getElementById('parties-sup-box').innerHTML = ERP.skeletonTable(4, 5);
+        try {
+            const [cRes, sRes] = await Promise.all([
+                ERP.api('/api/v1/parties?type=customer'),
+                ERP.api('/api/v1/parties?type=supplier'),
+            ]);
+            hydrateParties(cRes.data, sRes.data);
+            if (paymentsLoaded) loadSupplierPayments();
+        } catch (err) {
+            ERP.toast(ERP.firstError(err), 'error');
+        }
+    };
+
+    ERP.initTabs('#parties-tabs', (k) => {
+        activeTab = k === 'supplier' ? 'supplier' : 'customer';
+        document.getElementById('party-new-btn').textContent = `+ Add ${activeTab === 'supplier' ? 'Supplier' : 'Customer'}`;
+        if (k === 'supplier_payment' && !paymentsLoaded) loadSupplierPayments();
+    });
 
     document.getElementById('party-new-btn').addEventListener('click', () => {
         document.getElementById('party-modal-title').textContent = `New ${activeTab === 'supplier' ? 'Supplier' : 'Customer'}`;
@@ -139,7 +155,11 @@
         }
     });
 
-    loadAll();
+    if (PAGE_INIT) {
+        hydrateParties(PAGE_INIT.customers, PAGE_INIT.suppliers);
+    } else {
+        loadAll();
+    }
 })();
 </script>
 @endpush

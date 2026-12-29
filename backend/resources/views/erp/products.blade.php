@@ -64,46 +64,52 @@
 @push('scripts')
 <script>
 (() => {
+    const PAGE_INIT = @json($pageInit ?? null);
     let lookups = {}, suppliers = [], products = [];
     ERP.initTabs('#prod-tabs');
+
+    const renderProductsTable = (list) => {
+        const box = document.getElementById('prod-table-box');
+        products = list || [];
+        if (!products.length) {
+            box.innerHTML = ERP.emptyStateHtml('No medicines found', 'Try adjusting your search or add a new medicine.');
+            return;
+        }
+        box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
+            <thead><tr><th>Product</th><th>Supplier</th><th class="text-center">Pack</th><th class="text-right">Cost</th><th class="text-right">MRP</th><th class="text-center">Stock</th><th class="text-center">Status</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>${products.map(p => `<tr>
+                <td><strong>${ERP.esc(p.name)}</strong><br><span style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.code)} · ${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.product_type?.name || '')}</span></td>
+                <td>${ERP.esc(p.supplier?.name || '')}</td>
+                <td class="text-center">${p.pack_conversion} ${ERP.esc(p.small_unit?.name || '')}/${ERP.esc(p.big_unit?.name || '')}</td>
+                <td class="text-right tabular-nums">${ERP.money(p.unit_price)}</td>
+                <td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(p.mrp)}</td>
+                <td class="text-center"><span class="erp-badge ${p.is_low_stock ? 'tone-danger' : 'tone-success'}">${p.big_stock_whole} ${ERP.esc(p.big_unit?.name || '')}</span></td>
+                <td class="text-center"><span class="erp-badge ${p.is_active ? 'tone-success' : 'tone-neutral'}">${p.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td class="text-right">
+                    <button type="button" class="erp-btn erp-btn-secondary erp-btn-xs" data-edit-prod="${p.id}">Edit</button>
+                    <button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-toggle-prod="${p.id}">${p.is_active ? 'Disable' : 'Enable'}</button>
+                </td>
+            </tr>`).join('')}</tbody>
+        </table></div>`;
+
+        box.querySelectorAll('[data-edit-prod]').forEach(btn => {
+            btn.addEventListener('click', () => openModal(products.find(x => x.id === Number(btn.getAttribute('data-edit-prod')))));
+        });
+        box.querySelectorAll('[data-toggle-prod]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const res = await ERP.api(`/api/v1/products/${btn.getAttribute('data-toggle-prod')}/toggle-status`, { method: 'PATCH' });
+                ERP.toast(res.message);
+                loadProducts(document.getElementById('prod-search').value);
+            });
+        });
+    };
 
     const loadProducts = async (search = '') => {
         const box = document.getElementById('prod-table-box');
         box.innerHTML = ERP.skeletonTable(6, 8);
         try {
             const res = await ERP.api(`/api/v1/products?per_page=50${search ? `&search=${encodeURIComponent(search)}` : ''}`);
-            products = res.data || [];
-            if (!products.length) {
-                box.innerHTML = ERP.emptyStateHtml('No medicines found', 'Try adjusting your search or add a new medicine.');
-                return;
-            }
-            box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
-                <thead><tr><th>Product</th><th>Supplier</th><th class="text-center">Pack</th><th class="text-right">Cost</th><th class="text-right">MRP</th><th class="text-center">Stock</th><th class="text-center">Status</th><th class="text-right">Actions</th></tr></thead>
-                <tbody>${products.map(p => `<tr>
-                    <td><strong>${ERP.esc(p.name)}</strong><br><span style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.code)} · ${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.product_type?.name || '')}</span></td>
-                    <td>${ERP.esc(p.supplier?.name || '')}</td>
-                    <td class="text-center">${p.pack_conversion} ${ERP.esc(p.small_unit?.name || '')}/${ERP.esc(p.big_unit?.name || '')}</td>
-                    <td class="text-right tabular-nums">${ERP.money(p.unit_price)}</td>
-                    <td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(p.mrp)}</td>
-                    <td class="text-center"><span class="erp-badge ${p.is_low_stock ? 'tone-danger' : 'tone-success'}">${p.big_stock_whole} ${ERP.esc(p.big_unit?.name || '')}</span></td>
-                    <td class="text-center"><span class="erp-badge ${p.is_active ? 'tone-success' : 'tone-neutral'}">${p.is_active ? 'Active' : 'Inactive'}</span></td>
-                    <td class="text-right">
-                        <button type="button" class="erp-btn erp-btn-secondary erp-btn-xs" data-edit-prod="${p.id}">Edit</button>
-                        <button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-toggle-prod="${p.id}">${p.is_active ? 'Disable' : 'Enable'}</button>
-                    </td>
-                </tr>`).join('')}</tbody>
-            </table></div>`;
-
-            box.querySelectorAll('[data-edit-prod]').forEach(btn => {
-                btn.addEventListener('click', () => openModal(products.find(x => x.id === Number(btn.getAttribute('data-edit-prod')))));
-            });
-            box.querySelectorAll('[data-toggle-prod]').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const res = await ERP.api(`/api/v1/products/${btn.getAttribute('data-toggle-prod')}/toggle-status`, { method: 'PATCH' });
-                    ERP.toast(res.message);
-                    loadProducts(document.getElementById('prod-search').value);
-                });
-            });
+            renderProductsTable(res.data || []);
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load products', ERP.firstError(err));
         }
@@ -129,10 +135,9 @@
         });
     };
 
-    const loadLookups = async () => {
-        const [lRes, sRes] = await Promise.all([ERP.api('/api/v1/catalog/lookups'), ERP.api('/api/v1/parties?type=supplier')]);
-        lookups = lRes.data || {};
-        suppliers = sRes.data || [];
+    const hydrateLookups = (lData, sData) => {
+        lookups = lData || {};
+        suppliers = sData || [];
         document.getElementById('pm-sup').innerHTML = suppliers.map(s => `<option value="${s.id}">${ERP.esc(s.name)}</option>`).join('');
         document.getElementById('pm-cat').innerHTML = '<option value="">-- None --</option>' + (lookups.categories || []).map(c => `<option value="${c.id}">${ERP.esc(c.name)}</option>`).join('');
         document.getElementById('pm-gen').innerHTML = (lookups.generics || []).map(g => `<option value="${g.id}">${ERP.esc(g.name)}</option>`).join('');
@@ -140,6 +145,11 @@
         document.getElementById('pm-big').innerHTML = (lookups.units || []).map(u => `<option value="${u.id}">${ERP.esc(u.name)}</option>`).join('');
         document.getElementById('pm-small').innerHTML = (lookups.units || []).map(u => `<option value="${u.id}">${ERP.esc(u.name)}</option>`).join('');
         renderDicts();
+    };
+
+    const loadLookups = async () => {
+        const [lRes, sRes] = await Promise.all([ERP.api('/api/v1/catalog/lookups'), ERP.api('/api/v1/parties?type=supplier')]);
+        hydrateLookups(lRes.data || {}, sRes.data || []);
     };
 
     const openModal = (p = null) => {
@@ -214,8 +224,13 @@
         });
     });
 
-    loadLookups();
-    loadProducts();
+    if (PAGE_INIT) {
+        hydrateLookups(PAGE_INIT.lookups, PAGE_INIT.suppliers);
+        renderProductsTable(PAGE_INIT.products);
+    } else {
+        loadLookups();
+        loadProducts();
+    }
 })();
 </script>
 @endpush

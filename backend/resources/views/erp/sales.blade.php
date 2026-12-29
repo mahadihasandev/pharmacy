@@ -56,52 +56,57 @@
 @push('scripts')
 <script>
 (() => {
-    let activeSale = null;
-    ERP.initTabs('#sales-tabs');
+    const PAGE_INIT = @json($pageInit ?? null);
+    let activeSale = null, secondaryLoaded = false;
     document.getElementById('col-date').value = ERP.todayIso();
+
+    const renderInvoices = (rows) => {
+        const box = document.getElementById('sales-list-box');
+        if (!rows.length) {
+            box.innerHTML = ERP.emptyStateHtml('No sales invoices found', 'Complete a sale in POS Terminal to see invoices.');
+            return;
+        }
+        box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
+            <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="text-right">Grand Total</th><th class="text-right">Paid</th><th class="text-right">Due</th><th class="text-right">Action</th></tr></thead>
+            <tbody>${rows.map(s => `<tr>
+                <td style="font-family:monospace;font-weight:600;">${ERP.esc(s.invoice_no)}</td>
+                <td>${ERP.esc(s.date)}</td>
+                <td>${ERP.esc(s.customer_name)}</td>
+                <td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(s.grand_total)}</td>
+                <td class="text-right tabular-nums">${ERP.money(s.paid_amount)}</td>
+                <td class="text-right"><span class="erp-badge ${s.due_amount > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(s.due_amount)}</span></td>
+                <td class="text-right"><button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-view-inv="${ERP.esc(s.invoice_no)}">View</button></td>
+            </tr>`).join('')}</tbody>
+        </table></div>`;
+        box.querySelectorAll('[data-view-inv]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const inv = btn.getAttribute('data-view-inv');
+                const r = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
+                const s = r.data;
+                document.getElementById('sales-view-body').innerHTML = `
+                    <p><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · ${ERP.esc(s.customer?.name)}</p>
+                    <div class="erp-table-wrap"><table class="erp-table">
+                        <thead><tr><th>Item</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Subtotal</th></tr></thead>
+                        <tbody>${s.items.map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
+                    </table></div>`;
+                ERP.openModal('sales-view-modal');
+            });
+        });
+    };
 
     const loadInvoices = async (search = '') => {
         const box = document.getElementById('sales-list-box');
         box.innerHTML = ERP.skeletonTable(5, 7);
         try {
             const res = await ERP.api(search ? `/api/v1/sales?search=${encodeURIComponent(search)}` : '/api/v1/sales');
-            const rows = res.data || [];
-            if (!rows.length) {
-                box.innerHTML = ERP.emptyStateHtml('No sales invoices found', 'Complete a sale in POS Terminal to see invoices.');
-                return;
-            }
-            box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
-                <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="text-right">Grand Total</th><th class="text-right">Paid</th><th class="text-right">Due</th><th class="text-right">Action</th></tr></thead>
-                <tbody>${rows.map(s => `<tr>
-                    <td style="font-family:monospace;font-weight:600;">${ERP.esc(s.invoice_no)}</td>
-                    <td>${ERP.esc(s.date)}</td>
-                    <td>${ERP.esc(s.customer_name)}</td>
-                    <td class="text-right tabular-nums" style="font-weight:700;">${ERP.money(s.grand_total)}</td>
-                    <td class="text-right tabular-nums">${ERP.money(s.paid_amount)}</td>
-                    <td class="text-right"><span class="erp-badge ${s.due_amount > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(s.due_amount)}</span></td>
-                    <td class="text-right"><button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-view-inv="${ERP.esc(s.invoice_no)}">View</button></td>
-                </tr>`).join('')}</tbody>
-            </table></div>`;
-            box.querySelectorAll('[data-view-inv]').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const inv = btn.getAttribute('data-view-inv');
-                    const r = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
-                    const s = r.data;
-                    document.getElementById('sales-view-body').innerHTML = `
-                        <p><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · ${ERP.esc(s.customer?.name)}</p>
-                        <div class="erp-table-wrap"><table class="erp-table">
-                            <thead><tr><th>Item</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Subtotal</th></tr></thead>
-                            <tbody>${s.items.map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
-                        </table></div>`;
-                    ERP.openModal('sales-view-modal');
-                });
-            });
+            renderInvoices(res.data || []);
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load sales', ERP.firstError(err));
         }
     };
 
     const loadReturnsAndCollections = async () => {
+        secondaryLoaded = true;
         document.getElementById('ret-history-box').innerHTML = ERP.skeletonTable(4, 5);
         document.getElementById('col-history-box').innerHTML = ERP.skeletonTable(4, 5);
         try {
@@ -128,6 +133,12 @@
             ERP.toast(ERP.firstError(err), 'error');
         }
     };
+
+    ERP.initTabs('#sales-tabs', (tab) => {
+        if ((tab === 'returns' || tab === 'collections') && !secondaryLoaded) {
+            loadReturnsAndCollections();
+        }
+    });
 
     document.getElementById('sales-search').addEventListener('input', ERP.debounce((e) => loadInvoices(e.target.value), 250));
 
@@ -206,8 +217,11 @@
         }
     });
 
-    loadInvoices();
-    loadReturnsAndCollections();
+    if (PAGE_INIT?.sales) {
+        renderInvoices(PAGE_INIT.sales);
+    } else {
+        loadInvoices();
+    }
 })();
 </script>
 @endpush

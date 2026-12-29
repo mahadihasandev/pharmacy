@@ -62,8 +62,14 @@ window.ERP = (() => {
 
   const CLIENT_CACHE_PREFIX = 'erp_gc_';
   const CLIENT_CACHEABLE = /^\/api\/v1\/(catalog\/lookups|accounting\/accounts|parties\?type=(customer|supplier)$)/;
+  const pageCache = new Map();
+  let pageAbort = new AbortController();
+  let navSeq = 0;
+
+  const pageSignal = () => pageAbort.signal;
 
   const clearClientCache = () => {
+    pageCache.clear();
     try {
       for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
         const k = sessionStorage.key(i);
@@ -255,6 +261,7 @@ window.ERP = (() => {
     // Sign out
     document.querySelectorAll('[data-erp-logout]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        clearClientCache();
         startNavProgress();
         try {
           await api('/session/logout', { method: 'POST' });
@@ -264,48 +271,175 @@ window.ERP = (() => {
       });
     });
 
-    // Modal close buttons / backdrop
-    document.querySelectorAll('[data-modal-close]').forEach((btn) => {
-      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-modal-close')));
-    });
-    document.querySelectorAll('.erp-modal-backdrop').forEach((backdrop) => {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.classList.remove('open');
-      });
+    // Modal close buttons / backdrop (delegated so PJAX-swapped modals work automatically)
+    document.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      const closeBtn = target.closest('[data-modal-close]');
+      if (closeBtn) {
+        closeModal(closeBtn.getAttribute('data-modal-close'));
+        return;
+      }
+      if (target.classList.contains('erp-modal-backdrop')) {
+        target.classList.remove('open');
+      }
     });
 
-    // Hover prefetch for snappy sidebar & header route transitions
-    const prefetched = new Set();
+    const normalizeHref = (raw) => {
+      try {
+        const u = new URL(raw, window.location.origin);
+        if (u.origin !== window.location.origin) return null;
+        return u.pathname + u.search;
+      } catch {
+        return null;
+      }
+    };
+
+    const syncNavState = (href) => {
+      const targetPath = new URL(href, window.location.origin).pathname;
+      document.querySelectorAll('.erp-nav-link').forEach((el) => {
+        const elPath = new URL(el.getAttribute('href') || '/', window.location.origin).pathname;
+        const active = elPath === targetPath;
+        el.classList.toggle('active', active);
+        el.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+      document.querySelectorAll('a.erp-quick-pill[href]').forEach((el) => {
+        const elPath = new URL(el.getAttribute('href') || '/', window.location.origin).pathname;
+        const active = elPath === targetPath;
+        el.classList.toggle('active', active);
+        if (active) el.setAttribute('aria-current', 'page');
+        else el.removeAttribute('aria-current');
+      });
+    };
+
+    const fetchPageHtml = (href) => {
+      const now = Date.now();
+      const cached = pageCache.get(href);
+      if (cached && cached.exp > now) return cached;
+
+      const entry = { exp: now + 20_000, html: null, promise: null };
+      entry.promise = fetch(href, {
+        credentials: 'same-origin',
+        headers: { 'X-ERP-PJAX': '1', Accept: 'text/html' },
+      })
+        .then(async (res) => {
+          const ct = res.headers.get('content-type') || '';
+          if (!res.ok || res.redirected || !ct.includes('text/html')) {
+            pageCache.delete(href);
+            return null;
+          }
+          const text = await res.text();
+          entry.html = text;
+          return text;
+        })
+        .catch(() => {
+          pageCache.delete(href);
+          return null;
+        });
+
+      pageCache.set(href, entry);
+      return entry;
+    };
+
+    const navigateTo = async (href, push = true, clickedLink = null) => {
+      const seq = ++navSeq;
+      const entry = fetchPageHtml(href);
+      if (entry.html === null) {
+        startNavProgress(clickedLink);
+      }
+      syncNavState(href);
+
+      const html = entry.html !== null ? entry.html : await entry.promise;
+      if (seq !== navSeq) return;
+      if (!html) {
+        window.location.href = href;
+        return;
+      }
+
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nextContent = doc.getElementById('erp-page-content');
+      const curContent = document.getElementById('erp-page-content');
+      if (!nextContent || !curContent) {
+        window.location.href = href;
+        return;
+      }
+
+      pageAbort.abort();
+      pageAbort = new AbortController();
+
+      const nextCsrf = doc.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+      if (nextCsrf) {
+        document.querySelector('meta[name="csrf-token"]')?.setAttribute('content', nextCsrf);
+      }
+
+      if (push && window.location.pathname + window.location.search !== href) {
+        window.history.pushState({ pjax: true, href }, '', href);
+      }
+
+      document.title = doc.title || document.title;
+      curContent.innerHTML = nextContent.innerHTML;
+      syncNavState(href);
+      stopNavProgress();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+
+      const scriptRoot = document.getElementById('erp-page-scripts');
+      const nextScripts = doc.getElementById('erp-page-scripts');
+      if (scriptRoot) {
+        scriptRoot.innerHTML = '';
+        if (nextScripts) {
+          nextScripts.querySelectorAll('script').forEach((oldScript) => {
+            const s = document.createElement('script');
+            s.textContent = oldScript.textContent || '';
+            scriptRoot.appendChild(s);
+          });
+        }
+      }
+    };
+
+    // Hover prefetch into in-memory HTML cache for near-instant clicks
     document.addEventListener('pointerenter', (e) => {
-      const link = e.target instanceof Element ? e.target.closest('a[href^="/"]') : null;
+      const link = e.target instanceof Element ? e.target.closest('.erp-shell a[href^="/"]') : null;
       if (!link) return;
-      const href = link.getAttribute('href');
-      if (!href || prefetched.has(href) || href === window.location.pathname) return;
-      prefetched.add(href);
-      const tag = document.createElement('link');
-      tag.rel = 'prefetch';
-      tag.href = href;
-      document.head.appendChild(tag);
+      const href = normalizeHref(link.getAttribute('href') || '');
+      if (!href || href === window.location.pathname + window.location.search) return;
+      fetchPageHtml(href);
     }, true);
 
-    // Top loading progress bar on page navigation
+    // SPA-style soft navigation for internal ERP links
     document.addEventListener('click', (e) => {
-      const link = e.target.closest('a[href]');
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
       if (!link) return;
-      const href = link.getAttribute('href') || '';
+      const rawHref = link.getAttribute('href') || '';
       if (
         e.metaKey ||
         e.ctrlKey ||
         e.shiftKey ||
         e.altKey ||
+        e.button !== 0 ||
         link.target === '_blank' ||
-        href.startsWith('#') ||
-        href.startsWith('javascript:')
+        link.hasAttribute('download') ||
+        rawHref.startsWith('#') ||
+        rawHref.startsWith('javascript:')
       ) {
         return;
       }
+      const href = normalizeHref(rawHref);
+      if (!href || !document.getElementById('erp-page-content')) {
+        startNavProgress(link);
+        return;
+      }
+      e.preventDefault();
       document.getElementById('erp-mobile-drawer')?.classList.remove('open');
-      startNavProgress(link);
+      navigateTo(href, true, link);
+    });
+
+    window.addEventListener('popstate', () => {
+      const href = window.location.pathname + window.location.search;
+      if (document.getElementById('erp-page-content')) {
+        navigateTo(href, false, null);
+      } else {
+        window.location.reload();
+      }
     });
     window.addEventListener('pageshow', stopNavProgress);
   };
@@ -371,5 +505,7 @@ window.ERP = (() => {
     withLoading,
     initTabs,
     debounce,
+    pageSignal,
+    clearClientCache,
   };
 })();
