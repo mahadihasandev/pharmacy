@@ -155,8 +155,46 @@ $todayLabel = now()->format('d M Y');
         </header>
 
         <main class="erp-main" role="main">
-            <div class="erp-container">
+            <div id="erp-page-content" class="erp-container">
                 {{ $slot }}
+            </div>
+            <div id="erp-nav-skeleton" class="erp-container hidden" aria-hidden="true">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;gap:0.75rem;">
+                        <div class="erp-skel" style="width:2.15rem;height:2.15rem;border-radius:0.65rem;"></div>
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
+                            <div class="erp-skel" style="width:12rem;height:1.1rem;"></div>
+                            <div class="erp-skel" style="width:19rem;height:0.7rem;"></div>
+                        </div>
+                    </div>
+                    <div class="erp-skel" style="width:7.5rem;height:2rem;border-radius:0.5rem;"></div>
+                </div>
+
+                <div class="grid-kpi">
+                    @for($k = 0; $k < 4; $k++)
+                        <div class="erp-skel-card" style="padding:1rem;">
+                            <div class="erp-skel" style="width:45%;height:0.7rem;"></div>
+                            <div class="erp-skel" style="width:68%;height:1.35rem;"></div>
+                            <div class="erp-skel" style="width:55%;height:0.65rem;"></div>
+                        </div>
+                    @endfor
+                </div>
+
+                <div class="erp-card erp-card-body" style="display:flex;flex-direction:column;gap:0.75rem;">
+                    <div style="display:flex;gap:1rem;border-bottom:1px solid var(--border-color);padding-bottom:0.6rem;">
+                        <div class="erp-skel" style="width:6rem;height:0.85rem;"></div>
+                        <div class="erp-skel" style="width:6rem;height:0.85rem;"></div>
+                        <div class="erp-skel" style="width:6rem;height:0.85rem;"></div>
+                    </div>
+                    @for($r = 0; $r < 6; $r++)
+                        <div style="display:grid;grid-template-columns:2fr 1.2fr 1fr 1fr;gap:0.75rem;padding:0.45rem 0;border-top:1px solid var(--border-color);">
+                            <div class="erp-skel" style="height:0.8rem;width:82%;"></div>
+                            <div class="erp-skel" style="height:0.8rem;width:65%;"></div>
+                            <div class="erp-skel" style="height:0.8rem;width:55%;"></div>
+                            <div class="erp-skel" style="height:0.8rem;width:70%;"></div>
+                        </div>
+                    @endfor
+                </div>
             </div>
         </main>
 

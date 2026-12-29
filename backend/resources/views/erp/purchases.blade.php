@@ -186,18 +186,23 @@
         }, 'Posting...');
     });
 
-    document.getElementById('req-load-btn').addEventListener('click', async () => {
+    document.getElementById('req-load-btn').addEventListener('click', async (e) => {
         const sid = document.getElementById('req-supplier').value;
-        try {
-            const res = await ERP.api(`/api/v1/purchase-requisitions/auto-candidates?supplier_id=${sid}`);
-            reqCandidates = res.data || [];
-            document.getElementById('req-save-btn').classList.toggle('hidden', !reqCandidates.length);
-            document.getElementById('req-candidates-box').innerHTML = !reqCandidates.length
-                ? ERP.emptyStateHtml('No low-stock medicines for this supplier', 'All products for the selected supplier are above alert levels.')
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Medicine</th><th class="text-center">Stock</th><th class="text-center">Order Box Qty</th><th class="text-right">Unit Cost</th></tr></thead><tbody>${reqCandidates.map(c => `<tr><td>${ERP.esc(c.name)}</td><td class="text-center">${c.current_stock}</td><td class="text-center">${c.big_qty}</td><td class="text-right tabular-nums">${ERP.money(c.unit_price)}</td></tr>`).join('')}</tbody></table></div>`;
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const box = document.getElementById('req-candidates-box');
+        box.innerHTML = ERP.skeletonTable(4, 4);
+        await ERP.withLoading(e.currentTarget, async () => {
+            try {
+                const res = await ERP.api(`/api/v1/purchase-requisitions/auto-candidates?supplier_id=${sid}`);
+                reqCandidates = res.data || [];
+                document.getElementById('req-save-btn').classList.toggle('hidden', !reqCandidates.length);
+                box.innerHTML = !reqCandidates.length
+                    ? ERP.emptyStateHtml('No low-stock medicines for this supplier', 'All products for the selected supplier are above alert levels.')
+                    : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Medicine</th><th class="text-center">Stock</th><th class="text-center">Order Box Qty</th><th class="text-right">Unit Cost</th></tr></thead><tbody>${reqCandidates.map(c => `<tr><td>${ERP.esc(c.name)}</td><td class="text-center">${c.current_stock}</td><td class="text-center">${c.big_qty}</td><td class="text-right tabular-nums">${ERP.money(c.unit_price)}</td></tr>`).join('')}</tbody></table></div>`;
+            } catch (err) {
+                box.innerHTML = ERP.errorStateHtml('Failed to load candidates', ERP.firstError(err));
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Loading...');
     });
 
     document.getElementById('req-save-btn').addEventListener('click', async () => {

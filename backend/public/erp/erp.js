@@ -111,13 +111,36 @@ window.ERP = (() => {
     if (el) el.classList.remove('open');
   };
 
-  const startNavProgress = () => {
+  const startNavProgress = (clickedLink = null) => {
     document.getElementById('erp-nav-progress')?.classList.add('active');
-    document.querySelector('.erp-main')?.classList.add('erp-page-fading');
+    const content = document.getElementById('erp-page-content');
+    const skel = document.getElementById('erp-nav-skeleton');
+    if (content && skel) {
+      content.classList.add('hidden');
+      skel.classList.remove('hidden');
+      skel.setAttribute('aria-hidden', 'false');
+    } else {
+      document.querySelector('.erp-main')?.classList.add('erp-page-fading');
+    }
+    if (clickedLink) {
+      if (clickedLink.classList.contains('erp-nav-link')) {
+        document.querySelectorAll('.erp-nav-link.active').forEach((el) => el.classList.remove('active'));
+        clickedLink.classList.add('active');
+      } else if (clickedLink.classList.contains('erp-quick-pill')) {
+        document.querySelectorAll('.erp-quick-pill.active').forEach((el) => el.classList.remove('active'));
+        clickedLink.classList.add('active');
+      }
+    }
   };
 
   const stopNavProgress = () => {
     document.getElementById('erp-nav-progress')?.classList.remove('active');
+    const skel = document.getElementById('erp-nav-skeleton');
+    if (skel) {
+      skel.classList.add('hidden');
+      skel.setAttribute('aria-hidden', 'true');
+    }
+    document.getElementById('erp-page-content')?.classList.remove('hidden');
     document.querySelector('.erp-main')?.classList.remove('erp-page-fading');
   };
 
@@ -198,6 +221,7 @@ window.ERP = (() => {
     // Sign out
     document.querySelectorAll('[data-erp-logout]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        startNavProgress();
         try {
           await api('/session/logout', { method: 'POST' });
         } finally {
@@ -232,7 +256,8 @@ window.ERP = (() => {
       ) {
         return;
       }
-      startNavProgress();
+      document.getElementById('erp-mobile-drawer')?.classList.remove('open');
+      startNavProgress(link);
     });
     window.addEventListener('pageshow', stopNavProgress);
   };

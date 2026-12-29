@@ -143,13 +143,19 @@
     };
 
     const loadLedger = async (id) => {
-        const res = await ERP.api(`/api/v1/accounting/account-ledger?account_id=${id}`);
-        const d = res.data;
-        if (!d || !d.rows.length) {
-            document.getElementById('acc-led-box').innerHTML = ERP.emptyStateHtml('No entries for this ledger');
-            return;
+        const box = document.getElementById('acc-led-box');
+        box.innerHTML = ERP.skeletonTable(5, 6);
+        try {
+            const res = await ERP.api(`/api/v1/accounting/account-ledger?account_id=${id}`);
+            const d = res.data;
+            if (!d || !d.rows.length) {
+                box.innerHTML = ERP.emptyStateHtml('No entries for this ledger');
+                return;
+            }
+            box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-right">Dr.</th><th class="text-right">Cr.</th><th class="text-right">Balance</th></tr></thead><tbody>${d.rows.map(r => `<tr><td>${ERP.esc(r.date)}</td><td style="font-family:monospace;">${ERP.esc(r.voucher_no)}</td><td>${ERP.esc(r.narration || '-')}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td><td class="text-right tabular-nums"><strong>${ERP.money(r.balance)}</strong></td></tr>`).join('')}</tbody></table></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load account ledger', ERP.firstError(err));
         }
-        document.getElementById('acc-led-box').innerHTML = `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Date</th><th>Voucher</th><th>Narration</th><th class="text-right">Dr.</th><th class="text-right">Cr.</th><th class="text-right">Balance</th></tr></thead><tbody>${d.rows.map(r => `<tr><td>${ERP.esc(r.date)}</td><td style="font-family:monospace;">${ERP.esc(r.voucher_no)}</td><td>${ERP.esc(r.narration || '-')}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td><td class="text-right tabular-nums"><strong>${ERP.money(r.balance)}</strong></td></tr>`).join('')}</tbody></table></div>`;
     };
 
     document.getElementById('acc-led-sel').addEventListener('change', (e) => loadLedger(e.target.value));

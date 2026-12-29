@@ -105,11 +105,17 @@
     };
 
     const loadLedger = async (pid) => {
-        const res = await ERP.api(`/api/v1/inventory/item-ledger?product_id=${pid}`);
-        const rows = res.data || [];
-        document.getElementById('led-box').innerHTML = !rows.length
-            ? ERP.emptyStateHtml('No movements for this item')
-            : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Date</th><th>Type</th><th>Ref</th><th class="text-right">In</th><th class="text-right">Out</th><th class="text-right">Balance</th></tr></thead><tbody>${rows.map(r => `<tr><td>${ERP.esc(r.date)}</td><td><span class="erp-badge tone-info">${ERP.esc(r.movement_type)}</span></td><td style="font-family:monospace;">${ERP.esc(r.invoice_no || '-')}</td><td class="text-right tabular-nums">${r.paid_in_big}</td><td class="text-right tabular-nums">${r.out_big}</td><td class="text-right tabular-nums"><strong>${r.balance_big}</strong></td></tr>`).join('')}</tbody></table></div>`;
+        const box = document.getElementById('led-box');
+        box.innerHTML = ERP.skeletonTable(5, 6);
+        try {
+            const res = await ERP.api(`/api/v1/inventory/item-ledger?product_id=${pid}`);
+            const rows = res.data || [];
+            box.innerHTML = !rows.length
+                ? ERP.emptyStateHtml('No movements for this item')
+                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Date</th><th>Type</th><th>Ref</th><th class="text-right">In</th><th class="text-right">Out</th><th class="text-right">Balance</th></tr></thead><tbody>${rows.map(r => `<tr><td>${ERP.esc(r.date)}</td><td><span class="erp-badge tone-info">${ERP.esc(r.movement_type)}</span></td><td style="font-family:monospace;">${ERP.esc(r.invoice_no || '-')}</td><td class="text-right tabular-nums">${r.paid_in_big}</td><td class="text-right tabular-nums">${r.out_big}</td><td class="text-right tabular-nums"><strong>${r.balance_big}</strong></td></tr>`).join('')}</tbody></table></div>`;
+        } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load item ledger', ERP.firstError(err));
+        }
     };
 
     document.getElementById('inv-status-filter').addEventListener('change', loadStock);
