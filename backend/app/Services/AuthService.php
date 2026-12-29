@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Auth\CachedEloquentUserProvider;
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\ErpCache;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +37,7 @@ final class AuthService
      */
     public function registerUser(array $data): User
     {
-        return User::query()->create([
+        $user = User::query()->create([
             'name' => trim($data['name']),
             'email' => mb_strtolower(trim($data['email'])),
             'password' => $data['password'],
@@ -43,6 +46,9 @@ final class AuthService
             'permissions' => ['dashboard.view', 'pos.access', 'sales.manage', 'products.manage'],
             'is_active' => true,
         ]);
+        ErpCache::bump('users');
+
+        return $user;
     }
 
     public function changePassword(User $user, string $currentPassword, string $newPassword): void
@@ -54,5 +60,6 @@ final class AuthService
         }
 
         $user->update(['password' => $newPassword]);
+        Cache::forget(CachedEloquentUserProvider::cacheKey($user->id));
     }
 }

@@ -142,7 +142,35 @@
         receivedTouched: false,
     };
 
+    const POS_INIT = @json($posInit ?? null);
+
+    const hydrateControls = (lookupsData) => {
+        document.getElementById('pos-customer').innerHTML = state.customers
+            .map(c => `<option value="${c.id}">${ERP.esc(c.name)}${c.current_due > 0 ? ` (Due: ${ERP.money(c.current_due)})` : ''}</option>`)
+            .join('');
+        document.getElementById('pos-pay-acc').innerHTML = state.accounts
+            .map(a => `<option value="${a.id}">${ERP.esc(a.name)}</option>`)
+            .join('');
+        document.getElementById('pos-type-filter').innerHTML = '<option value="">All Types</option>' +
+            (lookupsData?.product_types || []).map(pt => `<option value="${pt.id}">${ERP.esc(pt.name)}</option>`).join('');
+        document.getElementById('inst-supplier').innerHTML = state.suppliers
+            .map(s => `<option value="${s.id}">${ERP.esc(s.name)}</option>`).join('');
+        document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
+    };
+
     const loadAll = async () => {
+        if (POS_INIT) {
+            state.customers = POS_INIT.customers || [];
+            state.suppliers = POS_INIT.suppliers || [];
+            state.accounts = POS_INIT.accounts || [];
+            state.holds = POS_INIT.holds || [];
+            state.products = POS_INIT.products || [];
+            hydrateControls(POS_INIT.lookups || {});
+            document.getElementById('inst-product').innerHTML = state.products
+                .map(p => `<option value="${p.id}">${ERP.esc(p.name)} (${ERP.esc(p.code)})</option>`).join('');
+            renderCatalog();
+            return;
+        }
         try {
             const [custRes, supRes, lookRes, accRes, holdsRes] = await Promise.all([
                 ERP.api('/api/v1/parties?type=customer'),
@@ -155,19 +183,7 @@
             state.suppliers = supRes.data || [];
             state.accounts = accRes.data || [];
             state.holds = holdsRes.data || [];
-
-            document.getElementById('pos-customer').innerHTML = state.customers
-                .map(c => `<option value="${c.id}">${ERP.esc(c.name)}${c.current_due > 0 ? ` (Due: ${ERP.money(c.current_due)})` : ''}</option>`)
-                .join('');
-            document.getElementById('pos-pay-acc').innerHTML = state.accounts
-                .map(a => `<option value="${a.id}">${ERP.esc(a.name)}</option>`)
-                .join('');
-            document.getElementById('pos-type-filter').innerHTML = '<option value="">All Types</option>' +
-                (lookRes.data?.product_types || []).map(pt => `<option value="${pt.id}">${ERP.esc(pt.name)}</option>`).join('');
-            document.getElementById('inst-supplier').innerHTML = state.suppliers
-                .map(s => `<option value="${s.id}">${ERP.esc(s.name)}</option>`).join('');
-            document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
-
+            hydrateControls(lookRes.data || {});
             await loadProducts();
         } catch (err) {
             ERP.toast(ERP.firstError(err, 'Failed to initialize POS.'), 'error');

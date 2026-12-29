@@ -11,6 +11,7 @@ use App\Models\ProductBatch;
 use App\Models\ProductType;
 use App\Models\StockMovement;
 use App\Models\Unit;
+use App\Support\ErpCache;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -166,6 +167,7 @@ final class CatalogService
             }
 
             Cache::forget(DashboardService::CACHE_KEY);
+            ErpCache::bump('catalog', 'inventory', 'reports');
 
             return $product->load([
                 'supplier:id,name',
@@ -195,6 +197,7 @@ final class CatalogService
 
         $product->update($data);
         Cache::forget(DashboardService::CACHE_KEY);
+        ErpCache::bump('catalog', 'inventory', 'reports');
 
         return $product->fresh([
             'supplier:id,name',
@@ -210,6 +213,7 @@ final class CatalogService
     {
         $product->update(['is_active' => ! $product->is_active]);
         Cache::forget(DashboardService::CACHE_KEY);
+        ErpCache::bump('catalog', 'inventory', 'reports');
 
         return $product;
     }

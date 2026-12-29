@@ -10,6 +10,7 @@ use App\Models\ProductBatch;
 use App\Models\StockAdjustment;
 use App\Models\StockAdjustmentItem;
 use App\Models\StockMovement;
+use App\Support\ErpCache;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +66,7 @@ final class InventoryService
         ]);
 
         Cache::forget(DashboardService::CACHE_KEY);
+        ErpCache::bump('inventory', 'catalog', 'reports');
 
         return $batch;
     }
@@ -126,6 +128,7 @@ final class InventoryService
         ]);
 
         Cache::forget(DashboardService::CACHE_KEY);
+        ErpCache::bump('inventory', 'catalog', 'reports');
     }
 
     /**

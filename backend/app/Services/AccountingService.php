@@ -10,6 +10,7 @@ use App\Models\Account;
 use App\Models\AccountGroup;
 use App\Models\Voucher;
 use App\Models\VoucherEntry;
+use App\Support\ErpCache;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -164,66 +165,72 @@ final class AccountingService
      */
     public function trialBalance(array $filters): array
     {
-        $totals = $this->accountActivityTotals($filters['from_date'] ?? null, $filters['to_date'] ?? null);
-        $rows = [];
-        $grandDebit = 0.0;
-        $grandCredit = 0.0;
+        $from = $filters['from_date'] ?? null;
+        $to = $filters['to_date'] ?? null;
+        $key = 'tb.'.md5((string) $from.'|'.(string) $to);
 
-        $accounts = Account::query()
-            ->with('subsidiary.control.group')
-            ->where('is_active', true)
-            ->orderBy('code')
-            ->get();
+        return ErpCache::remember('accounting', $key, 180, function () use ($from, $to): array {
+            $totals = $this->accountActivityTotals($from, $to);
+            $rows = [];
+            $grandDebit = 0.0;
+            $grandCredit = 0.0;
 
-        foreach ($accounts as $account) {
-            $group = $account->subsidiary->control->group;
-            $isDebitNormal = $group->balance_type === BalanceType::Debit;
-            $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
-            $opening = (float) $account->opening_balance;
-            $raw = $isDebitNormal
-                ? $opening + $act['debit'] - $act['credit']
-                : $opening + $act['credit'] - $act['debit'];
+            $accounts = Account::query()
+                ->with('subsidiary.control.group')
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get();
 
-            $debit = 0.0;
-            $credit = 0.0;
-            if ($isDebitNormal) {
-                if ($raw >= 0) {
-                    $debit = round($raw, 2);
+            foreach ($accounts as $account) {
+                $group = $account->subsidiary->control->group;
+                $isDebitNormal = $group->balance_type === BalanceType::Debit;
+                $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+                $opening = (float) $account->opening_balance;
+                $raw = $isDebitNormal
+                    ? $opening + $act['debit'] - $act['credit']
+                    : $opening + $act['credit'] - $act['debit'];
+
+                $debit = 0.0;
+                $credit = 0.0;
+                if ($isDebitNormal) {
+                    if ($raw >= 0) {
+                        $debit = round($raw, 2);
+                    } else {
+                        $credit = round(abs($raw), 2);
+                    }
                 } else {
-                    $credit = round(abs($raw), 2);
+                    if ($raw >= 0) {
+                        $credit = round($raw, 2);
+                    } else {
+                        $debit = round(abs($raw), 2);
+                    }
                 }
-            } else {
-                if ($raw >= 0) {
-                    $credit = round($raw, 2);
-                } else {
-                    $debit = round(abs($raw), 2);
+
+                if ($debit === 0.0 && $credit === 0.0) {
+                    continue;
                 }
+
+                $grandDebit += $debit;
+                $grandCredit += $credit;
+
+                $rows[] = [
+                    'account_id' => $account->id,
+                    'code' => $account->code,
+                    'name' => $account->name,
+                    'group' => $group->name,
+                    'control' => $account->subsidiary->control->name,
+                    'subsidiary' => $account->subsidiary->name,
+                    'debit' => $debit,
+                    'credit' => $credit,
+                ];
             }
 
-            if ($debit === 0.0 && $credit === 0.0) {
-                continue;
-            }
-
-            $grandDebit += $debit;
-            $grandCredit += $credit;
-
-            $rows[] = [
-                'account_id' => $account->id,
-                'code' => $account->code,
-                'name' => $account->name,
-                'group' => $group->name,
-                'control' => $account->subsidiary->control->name,
-                'subsidiary' => $account->subsidiary->name,
-                'debit' => $debit,
-                'credit' => $credit,
+            return [
+                'rows' => $rows,
+                'total_debit' => round($grandDebit, 2),
+                'total_credit' => round($grandCredit, 2),
             ];
-        }
-
-        return [
-            'rows' => $rows,
-            'total_debit' => round($grandDebit, 2),
-            'total_credit' => round($grandCredit, 2),
-        ];
+        });
     }
 
     /**
@@ -423,6 +430,7 @@ final class AccountingService
         Cache::forget('erp.parties.customer');
         Cache::forget('erp.parties.supplier');
         Cache::forget(DashboardService::CACHE_KEY);
+        ErpCache::bump('accounting', 'parties', 'sales', 'purchases', 'reports');
     }
 
     /**

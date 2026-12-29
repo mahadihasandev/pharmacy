@@ -13,4 +13,4 @@ if [ "${SEED_ON_BOOT:-false}" = "true" ]; then
     fi
 fi
 
-exec php artisan serve --host=0.0.0.0 --port="${PORT:-8000}"
+exec php -S "0.0.0.0:${PORT:-8000}" -t public public/router.php

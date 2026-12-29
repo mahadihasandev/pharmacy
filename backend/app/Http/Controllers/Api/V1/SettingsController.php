@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Auth\CachedEloquentUserProvider;
 use App\Enums\UserRole;
 use App\Http\Requests\Settings\CompanyRequest;
 use App\Http\Requests\Settings\UserManagementRequest;
@@ -11,6 +12,7 @@ use App\Http\Resources\UserResource;
 use App\Models\Company;
 use App\Models\User;
 use App\Services\DashboardService;
+use App\Support\ErpCache;
 use App\Support\Permissions;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -43,13 +45,13 @@ final class SettingsController
             abort(403, 'Administrator access required.');
         }
 
-        $users = User::query()->orderBy('name')->get();
-
-        return $this->success([
-            'users' => UserResource::collection($users),
+        $payload = ErpCache::remember('users', 'directory', 300, static fn (): array => [
+            'users' => UserResource::collection(User::query()->orderBy('name')->get())->resolve(),
             'permissions_catalog' => Permissions::catalog(),
             'designations' => Permissions::designations(),
         ]);
+
+        return $this->success($payload);
     }
 
     public function usersStore(UserManagementRequest $request): JsonResponse
@@ -68,6 +70,8 @@ final class SettingsController
                 : array_values(array_unique($data['permissions'] ?? [])),
             'is_active' => (bool) ($data['is_active'] ?? true),
         ]);
+
+        ErpCache::bump('users');
 
         return $this->created(new UserResource($user), 'Employee account created.');
     }
@@ -101,6 +105,8 @@ final class SettingsController
         }
 
         $user->update($data);
+        Cache::forget(CachedEloquentUserProvider::cacheKey($user->id));
+        ErpCache::bump('users');
 
         return $this->success(new UserResource($user->fresh()), 'Employee account updated.');
     }
@@ -117,8 +123,10 @@ final class SettingsController
             ]);
         }
 
-        $user->tokens()->delete();
+        $userId = $user->id;
         $user->delete();
+        Cache::forget(CachedEloquentUserProvider::cacheKey($userId));
+        ErpCache::bump('users');
 
         return $this->success(message: 'Employee account removed.');
     }

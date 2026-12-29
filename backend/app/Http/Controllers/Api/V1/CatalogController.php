@@ -9,6 +9,7 @@ use App\Http\Requests\Catalog\ProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Services\CatalogService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,7 +46,32 @@ final class CatalogController
 
     public function productsIndex(Request $request): JsonResponse
     {
-        $paginator = $this->catalogService->paginateProducts($request->query());
+        $query = $request->query();
+        if (empty($query['search'])) {
+            $cacheKey = 'products.'.md5(json_encode($query) ?: '');
+            $cached = ErpCache::remember('catalog', $cacheKey, 180, function () use ($query): array {
+                $paginator = $this->catalogService->paginateProducts($query);
+
+                return [
+                    'data' => ProductResource::collection($paginator->getCollection())->resolve(),
+                    'meta' => [
+                        'current_page' => $paginator->currentPage(),
+                        'last_page' => $paginator->lastPage(),
+                        'per_page' => $paginator->perPage(),
+                        'total' => $paginator->total(),
+                    ],
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OK',
+                'data' => $cached['data'],
+                'meta' => $cached['meta'],
+            ]);
+        }
+
+        $paginator = $this->catalogService->paginateProducts($query);
 
         return $this->paginated($paginator, ProductResource::class);
     }

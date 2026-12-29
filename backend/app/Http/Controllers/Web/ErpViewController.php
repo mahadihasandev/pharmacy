@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web;
 
 use App\Enums\UserRole;
+use App\Http\Resources\PartyResource;
+use App\Http\Resources\ProductResource;
+use App\Models\Account;
 use App\Models\Company;
+use App\Models\PosHold;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\CatalogService;
 use App\Services\DashboardService;
+use App\Services\PartyService;
+use App\Support\ErpCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -86,7 +93,11 @@ final class ErpViewController
         ['href' => '/accounting?tab=vouchers', 'match' => '/accounting', 'label' => 'Vouchers', 'permission' => 'accounting.manage'],
     ];
 
-    public function __construct(private readonly DashboardService $dashboardService) {}
+    public function __construct(
+        private readonly DashboardService $dashboardService,
+        private readonly CatalogService $catalogService,
+        private readonly PartyService $partyService,
+    ) {}
 
     public function show(Request $request, string $page = 'dashboard'): View
     {
@@ -140,7 +151,7 @@ final class ErpViewController
 
         if ($page === 'dashboard') {
             $shared['overview'] = $this->dashboardService->overview();
-            $shared['recentSales'] = Sale::query()
+            $shared['recentSales'] = ErpCache::remember('sales', 'recent_7', 180, static fn (): array => Sale::query()
                 ->with(['customer:id,name,mobile', 'paymentAccount:id,name'])
                 ->withCount('items')
                 ->orderByDesc('date')
@@ -159,7 +170,65 @@ final class ErpViewController
                     'paid_amount' => (float) $s->paid_amount,
                     'due_amount' => (float) $s->due_amount,
                 ])
-                ->all();
+                ->all());
+        }
+
+        if ($page === 'pos') {
+            $shared['posInit'] = [
+                'customers' => Cache::remember(
+                    'erp.parties.customer',
+                    now()->addMinutes(5),
+                    fn (): array => PartyResource::collection($this->partyService->list('customer', null))->resolve(),
+                ),
+                'suppliers' => Cache::remember(
+                    'erp.parties.supplier',
+                    now()->addMinutes(5),
+                    fn (): array => PartyResource::collection($this->partyService->list('supplier', null))->resolve(),
+                ),
+                'lookups' => $this->catalogService->lookups(),
+                'accounts' => Cache::remember(
+                    'erp.accounts.list.payment',
+                    now()->addMinutes(15),
+                    static fn (): array => Account::query()
+                        ->with('subsidiary.control.group')
+                        ->where('is_payment_account', true)
+                        ->where('is_active', true)
+                        ->orderBy('code')
+                        ->get()
+                        ->map(fn (Account $a): array => [
+                            'id' => $a->id,
+                            'code' => $a->code,
+                            'name' => $a->name,
+                            'group' => $a->subsidiary->control->group->name,
+                            'control' => $a->subsidiary->control->name,
+                            'subsidiary' => $a->subsidiary->name,
+                            'is_payment_account' => $a->is_payment_account,
+                            'opening_balance' => (float) $a->opening_balance,
+                        ])
+                        ->all(),
+                ),
+                'holds' => PosHold::query()
+                    ->with('customer:id,name')
+                    ->orderByDesc('id')
+                    ->limit(30)
+                    ->get()
+                    ->map(fn (PosHold $h): array => [
+                        'id' => $h->id,
+                        'customer_id' => $h->customer_id,
+                        'customer' => $h->customer ? ['id' => $h->customer->id, 'name' => $h->customer->name] : null,
+                        'reference' => $h->reference,
+                        'cart_payload' => $h->cart_payload,
+                    ])
+                    ->all(),
+                'products' => ErpCache::remember(
+                    'catalog',
+                    'pos.default.24',
+                    180,
+                    fn (): array => ProductResource::collection(
+                        $this->catalogService->paginateProducts(['active_only' => '1', 'per_page' => 24])->getCollection(),
+                    )->resolve(),
+                ),
+            ];
         }
 
         return view($config['view'], $shared);

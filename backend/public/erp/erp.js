@@ -60,8 +60,31 @@ window.ERP = (() => {
     return out;
   };
 
+  const CLIENT_CACHE_PREFIX = 'erp_gc_';
+  const CLIENT_CACHEABLE = /^\/api\/v1\/(catalog\/lookups|accounting\/accounts|parties\?type=(customer|supplier)$)/;
+
+  const clearClientCache = () => {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(CLIENT_CACHE_PREFIX)) sessionStorage.removeItem(k);
+      }
+    } catch {}
+  };
+
   const api = async (path, options = {}) => {
     const method = (options.method || 'GET').toUpperCase();
+    const useCache = method === 'GET' && !options.noCache && CLIENT_CACHEABLE.test(path);
+    if (useCache) {
+      try {
+        const raw = sessionStorage.getItem(CLIENT_CACHE_PREFIX + path);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.exp > Date.now()) return parsed.data;
+        }
+      } catch {}
+    }
+
     const headers = {
       Accept: 'application/json',
       ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf() } : {}),
@@ -75,11 +98,22 @@ window.ERP = (() => {
     });
     const payload = await res.json().catch(() => ({ success: false, message: 'Server error' }));
     if (res.status === 401 && !path.startsWith('/session/')) {
+      clearClientCache();
       window.location.reload();
       throw payload;
     }
     if (!res.ok) {
       throw { status: res.status, ...payload };
+    }
+    if (method !== 'GET') {
+      clearClientCache();
+    } else if (useCache) {
+      try {
+        sessionStorage.setItem(
+          CLIENT_CACHE_PREFIX + path,
+          JSON.stringify({ exp: Date.now() + 45_000, data: payload }),
+        );
+      } catch {}
     }
     return payload;
   };
@@ -239,6 +273,20 @@ window.ERP = (() => {
         if (e.target === backdrop) backdrop.classList.remove('open');
       });
     });
+
+    // Hover prefetch for snappy sidebar & header route transitions
+    const prefetched = new Set();
+    document.addEventListener('pointerenter', (e) => {
+      const link = e.target instanceof Element ? e.target.closest('a[href^="/"]') : null;
+      if (!link) return;
+      const href = link.getAttribute('href');
+      if (!href || prefetched.has(href) || href === window.location.pathname) return;
+      prefetched.add(href);
+      const tag = document.createElement('link');
+      tag.rel = 'prefetch';
+      tag.href = href;
+      document.head.appendChild(tag);
+    }, true);
 
     // Top loading progress bar on page navigation
     document.addEventListener('click', (e) => {

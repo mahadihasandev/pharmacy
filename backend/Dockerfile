@@ -20,6 +20,9 @@ RUN apk add --no-cache \
     && apk add --no-cache libpq sqlite-libs
 
 RUN { \
+    echo 'expose_php=Off'; \
+    echo 'zlib.output_compression=On'; \
+    echo 'zlib.output_compression_level=5'; \
     echo 'opcache.enable=1'; \
     echo 'opcache.enable_cli=1'; \
     echo 'opcache.memory_consumption=128'; \

@@ -93,10 +93,7 @@ return [
 
         'failover' => [
             'driver' => 'failover',
-            'stores' => [
-                'redis',
-                'file',
-            ],
+            'stores' => env('REDIS_URL') ? ['redis', 'file'] : ['file'],
         ],
 
     ],

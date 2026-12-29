@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
 use App\Services\PartyService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,7 +76,7 @@ final class ReportController
 
     public function stockAlert(): JsonResponse
     {
-        $rows = Product::query()
+        $rows = ErpCache::remember('reports', 'stock_alert', 180, static fn (): array => Product::query()
             ->with(['supplier:id,name,mobile', 'bigUnit:id,name'])
             ->where('is_active', true)
             ->whereRaw('stock_small_qty <= (alert_quantity * pack_conversion)')
@@ -90,14 +91,15 @@ final class ReportController
                 'alert_quantity' => $p->alert_quantity,
                 'available_quantity' => $p->bigStockFloat(),
                 'unit' => $p->bigUnit->name,
-            ]);
+            ])
+            ->all());
 
         return $this->success($rows);
     }
 
     public function dueCustomers(): JsonResponse
     {
-        $rows = $this->partyService->list(PartyType::Customer->value)
+        $rows = ErpCache::remember('reports', 'due_customers', 180, fn (): array => $this->partyService->list(PartyType::Customer->value)
             ->map(fn (Party $c): array => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -107,7 +109,8 @@ final class ReportController
             ])
             ->filter(fn (array $row): bool => $row['due_amount'] > 0)
             ->sortByDesc('due_amount')
-            ->values();
+            ->values()
+            ->all());
 
         return $this->success($rows);
     }

@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Services\SaleService;
 use App\Support\DbSearch;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,8 @@ final class SaleController
 
     public function index(Request $request): JsonResponse
     {
-        $sales = Sale::query()
+        $isDefault = ! $request->query('search') && ! $request->query('from_date') && ! $request->query('to_date');
+        $fetcher = static fn (): array => Sale::query()
             ->with(['customer:id,name,mobile', 'paymentAccount:id,name'])
             ->withCount('items')
             ->when($request->query('search'), function ($q, $s): void {
@@ -59,7 +61,10 @@ final class SaleController
                 'paid_amount' => (float) $s->paid_amount,
                 'due_amount' => (float) $s->due_amount,
                 'change_amount' => (float) $s->change_amount,
-            ]);
+            ])
+            ->all();
+
+        $sales = $isDefault ? ErpCache::remember('sales', 'list', 180, $fetcher) : $fetcher();
 
         return $this->success($sales);
     }

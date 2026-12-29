@@ -10,6 +10,7 @@ use App\Models\ProductBatch;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,9 +23,10 @@ final class InventoryController
 
     public function stockInHand(Request $request): JsonResponse
     {
-        $products = Product::query()
+        $query = $request->query();
+        $fetcher = static fn (): array => Product::query()
             ->with(['supplier:id,name', 'bigUnit:id,name', 'smallUnit:id,name'])
-            ->filter($request->query())
+            ->filter($query)
             ->orderBy('name')
             ->get()
             ->map(fn (Product $p): array => [
@@ -43,7 +45,12 @@ final class InventoryController
                 'mrp_stock_value' => round(($p->stock_small_qty / max(1, $p->pack_conversion)) * (float) $p->mrp, 2),
                 'cost_stock_value' => round(($p->stock_small_qty / max(1, $p->pack_conversion)) * (float) $p->unit_price, 2),
                 'is_low_stock' => $p->isLowStock(),
-            ]);
+            ])
+            ->all();
+
+        $products = empty($query['search'])
+            ? ErpCache::remember('inventory', 'stock.'.md5(json_encode($query) ?: ''), 180, $fetcher)
+            : $fetcher();
 
         return $this->success($products);
     }

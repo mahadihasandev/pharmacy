@@ -9,6 +9,7 @@ use App\Http\Requests\Transaction\RequisitionRequest;
 use App\Models\Purchase;
 use App\Models\PurchaseRequisition;
 use App\Services\PurchaseService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,10 @@ final class PurchaseController
 
     public function index(Request $request): JsonResponse
     {
-        $purchases = Purchase::query()
+        $isDefault = ! $request->query('purchase_type') && ! $request->query('supplier_id')
+            && ! $request->query('from_date') && ! $request->query('to_date');
+
+        $fetcher = static fn (): array => Purchase::query()
             ->with(['supplier:id,name', 'paymentAccount:id,name'])
             ->withCount('items')
             ->when($request->query('purchase_type'), fn ($q, $type) => $q->where('purchase_type', (string) $type))
@@ -47,7 +51,10 @@ final class PurchaseController
                 'grand_total' => (float) $p->grand_total,
                 'paid_amount' => (float) $p->paid_amount,
                 'due_amount' => (float) $p->due_amount,
-            ]);
+            ])
+            ->all();
+
+        $purchases = $isDefault ? ErpCache::remember('purchases', 'list', 180, $fetcher) : $fetcher();
 
         return $this->success($purchases);
     }
