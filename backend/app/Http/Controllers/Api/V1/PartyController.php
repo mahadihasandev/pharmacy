@@ -10,6 +10,7 @@ use App\Http\Resources\PartyResource;
 use App\Models\Party;
 use App\Models\PartyPayment;
 use App\Services\PartyService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ final class PartyController
     public function paymentsIndex(Request $request): JsonResponse
     {
         $direction = (string) $request->query('direction', 'collection');
-        $payments = PartyPayment::query()
+        $payments = ErpCache::remember('parties', 'payments.'.$direction, 180, static fn (): array => PartyPayment::query()
             ->with(['party:id,name,mobile', 'paymentAccount:id,name'])
             ->where('direction', $direction)
             ->orderByDesc('date')
@@ -76,7 +77,8 @@ final class PartyController
                 'payment_account' => $p->paymentAccount->name,
                 'amount' => (float) $p->amount,
                 'remarks' => $p->remarks,
-            ]);
+            ])
+            ->all());
 
         return $this->success($payments);
     }

@@ -1,0 +1,25 @@
+{
+	auto_https off
+	admin off
+
+	frankenphp {
+		worker {
+			file /var/www/html/public/frankenphp-worker.php
+			num {$OCTANE_WORKERS:2}
+		}
+	}
+}
+
+:{$PORT:8000} {
+	root * /var/www/html/public
+	encode zstd br gzip
+
+	@erp_assets path /erp/*
+	header @erp_assets Cache-Control "public, max-age=31536000, immutable"
+
+	php_server {
+		index frankenphp-worker.php
+		try_files {path} frankenphp-worker.php
+		resolve_root_symlink
+	}
+}

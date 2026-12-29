@@ -191,8 +191,9 @@ final class ErpViewController
                 'suppliers' => $this->cachedParties('supplier'),
                 'lookups' => $this->catalogService->lookups(),
                 'accounts' => $this->cachedAccounts(true),
-                'holds' => PosHold::query()
+                'holds' => ErpCache::remember('pos_holds', "user.{$user->id}", 180, static fn (): array => PosHold::query()
                     ->with('customer:id,name')
+                    ->where('user_id', $user->id)
                     ->orderByDesc('id')
                     ->limit(30)
                     ->get()
@@ -203,7 +204,7 @@ final class ErpViewController
                         'reference' => $h->reference,
                         'cart_payload' => $h->cart_payload,
                     ])
-                    ->all(),
+                    ->all()),
                 'products' => $this->cachedProducts(true, 24, 'pos.default.24'),
             ];
         } elseif ($page === 'products') {

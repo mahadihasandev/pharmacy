@@ -1,28 +1,16 @@
-FROM php:8.4-cli-alpine AS app
+FROM dunglas/frankenphp:1-php8.4-alpine AS app
 
-RUN apk add --no-cache \
-    postgresql-dev \
-    sqlite-dev \
-    oniguruma-dev \
-    curl \
-    unzip \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
-    && docker-php-ext-install -j"$(nproc)" \
+RUN install-php-extensions \
     pdo_pgsql \
     pdo_sqlite \
     mbstring \
     bcmath \
     opcache \
     pcntl \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
-    && apk del --no-cache .build-deps postgresql-dev sqlite-dev oniguruma-dev \
-    && apk add --no-cache libpq sqlite-libs
+    redis
 
 RUN { \
     echo 'expose_php=Off'; \
-    echo 'zlib.output_compression=On'; \
-    echo 'zlib.output_compression_level=5'; \
     echo 'opcache.enable=1'; \
     echo 'opcache.enable_cli=1'; \
     echo 'opcache.memory_consumption=128'; \
@@ -51,13 +39,15 @@ RUN rm -f database/database.sqlite* .env \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache \
     && composer dump-autoload --optimize --classmap-authoritative --no-dev \
-    && sed -i 's/\r$//' docker/start.sh \
+    && sed -i 's/\r$//' docker/start.sh docker/Caddyfile \
     && chmod +x docker/start.sh
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
-    PHP_CLI_SERVER_WORKERS=4
+    OCTANE_SERVER=frankenphp \
+    OCTANE_WORKERS=2 \
+    OCTANE_MAX_REQUESTS=500
 
 EXPOSE 8000
 

@@ -58,6 +58,10 @@ services:
         value: true
       - key: SESSION_SECURE_COOKIE
         value: true
+      - key: OCTANE_SERVER
+        value: frankenphp
+      - key: OCTANE_WORKERS
+        value: 2
       - key: SEED_ON_BOOT
         value: true
 

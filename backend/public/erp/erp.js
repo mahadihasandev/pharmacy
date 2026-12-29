@@ -65,6 +65,7 @@ window.ERP = (() => {
   const pageCache = new Map();
   let pageAbort = new AbortController();
   let navSeq = 0;
+  let isNavigating = false;
 
   const pageSignal = () => pageAbort.signal;
 
@@ -317,7 +318,7 @@ window.ERP = (() => {
       const cached = pageCache.get(href);
       if (cached && cached.exp > now) return cached;
 
-      const entry = { exp: now + 20_000, html: null, promise: null };
+      const entry = { exp: now + 60_000, html: null, promise: null };
       entry.promise = fetch(href, {
         credentials: 'same-origin',
         headers: { 'X-ERP-PJAX': '1', Accept: 'text/html' },
@@ -343,6 +344,7 @@ window.ERP = (() => {
 
     const navigateTo = async (href, push = true, clickedLink = null) => {
       const seq = ++navSeq;
+      isNavigating = true;
       const entry = fetchPageHtml(href);
       if (entry.html === null) {
         startNavProgress(clickedLink);
@@ -351,6 +353,7 @@ window.ERP = (() => {
 
       const html = entry.html !== null ? entry.html : await entry.promise;
       if (seq !== navSeq) return;
+      isNavigating = false;
       if (!html) {
         window.location.href = href;
         return;
@@ -404,6 +407,39 @@ window.ERP = (() => {
       if (!href || href === window.location.pathname + window.location.search) return;
       fetchPageHtml(href);
     }, true);
+
+    // Gently pre-warm top visible ERP routes during idle time (never competes with active clicks)
+    const scheduleWarmup = () => {
+      if (navigator.connection?.saveData || !document.getElementById('erp-page-content')) return;
+      const candidates = ['/pos', '/sales', '/products', '/inventory'];
+      const visible = candidates.filter((path) => {
+        if (path === window.location.pathname) return false;
+        return !!document.querySelector(`#erp-desktop-sidebar a.erp-nav-link[href="${path}"]`);
+      });
+      let i = 0;
+      const next = () => {
+        if (i >= visible.length || document.visibilityState === 'hidden') return;
+        if (isNavigating) {
+          setTimeout(next, 600);
+          return;
+        }
+        const href = visible[i++];
+        if (pageCache.has(href)) {
+          next();
+          return;
+        }
+        const entry = fetchPageHtml(href);
+        Promise.resolve(entry?.promise).finally(() => {
+          setTimeout(next, 400);
+        });
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(() => next(), { timeout: 2500 });
+      } else {
+        setTimeout(next, 1500);
+      }
+    };
+    setTimeout(scheduleWarmup, 1200);
 
     // SPA-style soft navigation for internal ERP links
     document.addEventListener('click', (e) => {

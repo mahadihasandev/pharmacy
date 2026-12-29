@@ -239,64 +239,68 @@ final class AccountingService
      */
     public function incomeStatement(array $filters): array
     {
-        $totals = $this->accountActivityTotals($filters['from_date'] ?? null, $filters['to_date'] ?? null);
-        $accounts = Account::query()->with('subsidiary.control.group')->get();
+        $cacheKey = 'income.'.md5(json_encode($filters) ?: '');
 
-        $sales = 0.0;
-        $salesReturn = 0.0;
-        $purchases = 0.0;
-        $purchaseReturn = 0.0;
-        $operatingExpenses = 0.0;
-        $otherIncome = 0.0;
-        $financialExpenses = 0.0;
+        return ErpCache::remember('accounting', $cacheKey, 180, function () use ($filters): array {
+            $totals = $this->accountActivityTotals($filters['from_date'] ?? null, $filters['to_date'] ?? null);
+            $accounts = Account::query()->with('subsidiary.control.group')->get();
 
-        foreach ($accounts as $account) {
-            $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
-            $groupName = $account->subsidiary->control->group->name;
-            $controlName = $account->subsidiary->control->name;
+            $sales = 0.0;
+            $salesReturn = 0.0;
+            $purchases = 0.0;
+            $purchaseReturn = 0.0;
+            $operatingExpenses = 0.0;
+            $otherIncome = 0.0;
+            $financialExpenses = 0.0;
 
-            if ($account->system_key === 'sales') {
-                $sales += $act['credit'] - $act['debit'];
-            } elseif ($account->system_key === 'sales_return' || $groupName === 'Sales Return') {
-                $salesReturn += $act['debit'] - $act['credit'];
-            } elseif ($account->system_key === 'purchase' || $groupName === 'Purchase') {
-                $purchases += $act['debit'] - $act['credit'];
-            } elseif ($account->system_key === 'purchase_return' || $groupName === 'Purchase Return') {
-                $purchaseReturn += $act['credit'] - $act['debit'];
-            } elseif ($groupName === 'Revenue') {
-                $otherIncome += $act['credit'] - $act['debit'];
-            } elseif ($groupName === 'Expenses') {
-                if (str_contains(strtolower($controlName), 'interest')) {
-                    $financialExpenses += $act['debit'] - $act['credit'];
-                } else {
-                    $operatingExpenses += $act['debit'] - $act['credit'];
+            foreach ($accounts as $account) {
+                $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+                $groupName = $account->subsidiary->control->group->name;
+                $controlName = $account->subsidiary->control->name;
+
+                if ($account->system_key === 'sales') {
+                    $sales += $act['credit'] - $act['debit'];
+                } elseif ($account->system_key === 'sales_return' || $groupName === 'Sales Return') {
+                    $salesReturn += $act['debit'] - $act['credit'];
+                } elseif ($account->system_key === 'purchase' || $groupName === 'Purchase') {
+                    $purchases += $act['debit'] - $act['credit'];
+                } elseif ($account->system_key === 'purchase_return' || $groupName === 'Purchase Return') {
+                    $purchaseReturn += $act['credit'] - $act['debit'];
+                } elseif ($groupName === 'Revenue') {
+                    $otherIncome += $act['credit'] - $act['debit'];
+                } elseif ($groupName === 'Expenses') {
+                    if (str_contains(strtolower($controlName), 'interest')) {
+                        $financialExpenses += $act['debit'] - $act['credit'];
+                    } else {
+                        $operatingExpenses += $act['debit'] - $act['credit'];
+                    }
                 }
             }
-        }
 
-        $netSales = round($sales - $salesReturn, 2);
-        $cogs = round($purchases - $purchaseReturn, 2);
-        $grossProfit = round($netSales - $cogs, 2);
-        $operatingProfit = round($grossProfit - $operatingExpenses, 2);
-        $ebit = round($operatingProfit + $otherIncome, 2);
-        $netProfit = round($ebit - $financialExpenses, 2);
+            $netSales = round($sales - $salesReturn, 2);
+            $cogs = round($purchases - $purchaseReturn, 2);
+            $grossProfit = round($netSales - $cogs, 2);
+            $operatingProfit = round($grossProfit - $operatingExpenses, 2);
+            $ebit = round($operatingProfit + $otherIncome, 2);
+            $netProfit = round($ebit - $financialExpenses, 2);
 
-        return [
-            'lines' => [
-                ['label' => 'Sales Revenue', 'amount' => round($sales, 2), 'type' => 'line'],
-                ['label' => 'Less: Sales Return', 'amount' => round($salesReturn, 2), 'type' => 'deduct'],
-                ['label' => 'Net Sales', 'amount' => $netSales, 'type' => 'subtotal'],
-                ['label' => 'Less: Cost of Purchases (Net)', 'amount' => $cogs, 'type' => 'deduct'],
-                ['label' => 'Gross Profit', 'amount' => $grossProfit, 'type' => 'subtotal'],
-                ['label' => 'Less: Operating Expenses', 'amount' => round($operatingExpenses, 2), 'type' => 'deduct'],
-                ['label' => 'Operating Profit', 'amount' => $operatingProfit, 'type' => 'subtotal'],
-                ['label' => 'Add: Non-Operating & Service Income', 'amount' => round($otherIncome, 2), 'type' => 'line'],
-                ['label' => 'EBIT (Earnings Before Interest & Tax)', 'amount' => $ebit, 'type' => 'subtotal'],
-                ['label' => 'Less: Financial Expenses', 'amount' => round($financialExpenses, 2), 'type' => 'deduct'],
-                ['label' => 'Net Profit / (Loss)', 'amount' => $netProfit, 'type' => 'total'],
-            ],
-            'net_profit' => $netProfit,
-        ];
+            return [
+                'lines' => [
+                    ['label' => 'Sales Revenue', 'amount' => round($sales, 2), 'type' => 'line'],
+                    ['label' => 'Less: Sales Return', 'amount' => round($salesReturn, 2), 'type' => 'deduct'],
+                    ['label' => 'Net Sales', 'amount' => $netSales, 'type' => 'subtotal'],
+                    ['label' => 'Less: Cost of Purchases (Net)', 'amount' => $cogs, 'type' => 'deduct'],
+                    ['label' => 'Gross Profit', 'amount' => $grossProfit, 'type' => 'subtotal'],
+                    ['label' => 'Less: Operating Expenses', 'amount' => round($operatingExpenses, 2), 'type' => 'deduct'],
+                    ['label' => 'Operating Profit', 'amount' => $operatingProfit, 'type' => 'subtotal'],
+                    ['label' => 'Add: Non-Operating & Service Income', 'amount' => round($otherIncome, 2), 'type' => 'line'],
+                    ['label' => 'EBIT (Earnings Before Interest & Tax)', 'amount' => $ebit, 'type' => 'subtotal'],
+                    ['label' => 'Less: Financial Expenses', 'amount' => round($financialExpenses, 2), 'type' => 'deduct'],
+                    ['label' => 'Net Profit / (Loss)', 'amount' => $netProfit, 'type' => 'total'],
+                ],
+                'net_profit' => $netProfit,
+            ];
+        });
     }
 
     /**
@@ -304,58 +308,62 @@ final class AccountingService
      */
     public function balanceSheet(?string $toDate = null): array
     {
-        $totals = $this->accountActivityTotals(null, $toDate);
-        $accounts = Account::query()->with('subsidiary.control.group')->get();
-        $income = $this->incomeStatement(['to_date' => $toDate]);
+        $cacheKey = 'balance.'.($toDate ?? 'all');
 
-        $assets = 0.0;
-        $liabilities = 0.0;
-        $equity = 0.0;
-        $assetItems = [];
-        $liabilityItems = [];
-        $equityItems = [];
+        return ErpCache::remember('accounting', $cacheKey, 180, function () use ($toDate): array {
+            $totals = $this->accountActivityTotals(null, $toDate);
+            $accounts = Account::query()->with('subsidiary.control.group')->get();
+            $income = $this->incomeStatement(['to_date' => $toDate]);
 
-        foreach ($accounts as $account) {
-            $group = $account->subsidiary->control->group;
-            $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
-            $isDebit = $group->balance_type === BalanceType::Debit;
-            $balance = round(
-                (float) $account->opening_balance + ($isDebit ? $act['debit'] - $act['credit'] : $act['credit'] - $act['debit']),
-                2
-            );
+            $assets = 0.0;
+            $liabilities = 0.0;
+            $equity = 0.0;
+            $assetItems = [];
+            $liabilityItems = [];
+            $equityItems = [];
 
-            if ($balance === 0.0) {
-                continue;
+            foreach ($accounts as $account) {
+                $group = $account->subsidiary->control->group;
+                $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+                $isDebit = $group->balance_type === BalanceType::Debit;
+                $balance = round(
+                    (float) $account->opening_balance + ($isDebit ? $act['debit'] - $act['credit'] : $act['credit'] - $act['debit']),
+                    2
+                );
+
+                if ($balance === 0.0) {
+                    continue;
+                }
+
+                if ($group->name === 'Asset') {
+                    $assets += $balance;
+                    $assetItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
+                } elseif ($group->name === 'Accumulated Depreciation') {
+                    $assets -= $balance;
+                    $assetItems[] = ['name' => $account->name, 'control' => 'Less: Accum. Depreciation', 'balance' => -$balance];
+                } elseif ($group->name === 'Liabilities') {
+                    $liabilities += $balance;
+                    $liabilityItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
+                } elseif ($group->name === 'Owners Equity') {
+                    $equity += $balance;
+                    $equityItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
+                }
             }
 
-            if ($group->name === 'Asset') {
-                $assets += $balance;
-                $assetItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
-            } elseif ($group->name === 'Accumulated Depreciation') {
-                $assets -= $balance;
-                $assetItems[] = ['name' => $account->name, 'control' => 'Less: Accum. Depreciation', 'balance' => -$balance];
-            } elseif ($group->name === 'Liabilities') {
-                $liabilities += $balance;
-                $liabilityItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
-            } elseif ($group->name === 'Owners Equity') {
-                $equity += $balance;
-                $equityItems[] = ['name' => $account->name, 'control' => $account->subsidiary->control->name, 'balance' => $balance];
-            }
-        }
+            $netProfit = (float) $income['net_profit'];
+            $equity += $netProfit;
+            $equityItems[] = ['name' => 'Current Period Net Profit / (Loss)', 'control' => 'Retained Earnings', 'balance' => $netProfit];
 
-        $netProfit = (float) $income['net_profit'];
-        $equity += $netProfit;
-        $equityItems[] = ['name' => 'Current Period Net Profit / (Loss)', 'control' => 'Retained Earnings', 'balance' => $netProfit];
-
-        return [
-            'assets' => $assetItems,
-            'total_assets' => round($assets, 2),
-            'liabilities' => $liabilityItems,
-            'total_liabilities' => round($liabilities, 2),
-            'equity' => $equityItems,
-            'total_equity' => round($equity, 2),
-            'total_liabilities_and_equity' => round($liabilities + $equity, 2),
-        ];
+            return [
+                'assets' => $assetItems,
+                'total_assets' => round($assets, 2),
+                'liabilities' => $liabilityItems,
+                'total_liabilities' => round($liabilities, 2),
+                'equity' => $equityItems,
+                'total_equity' => round($equity, 2),
+                'total_liabilities_and_equity' => round($liabilities + $equity, 2),
+            ];
+        });
     }
 
     /**

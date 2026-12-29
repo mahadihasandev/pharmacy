@@ -125,11 +125,21 @@ final class SaleController
 
     public function holdsIndex(Request $request): JsonResponse
     {
-        $holds = PosHold::query()
+        $userId = (int) $request->user()->id;
+        $holds = ErpCache::remember('pos_holds', "user.{$userId}", 180, static fn (): array => PosHold::query()
             ->with('customer:id,name')
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $userId)
             ->orderByDesc('id')
-            ->get();
+            ->limit(30)
+            ->get()
+            ->map(fn (PosHold $h): array => [
+                'id' => $h->id,
+                'customer_id' => $h->customer_id,
+                'customer' => $h->customer ? ['id' => $h->customer->id, 'name' => $h->customer->name] : null,
+                'reference' => $h->reference,
+                'cart_payload' => $h->cart_payload,
+            ])
+            ->all());
 
         return $this->success($holds);
     }
@@ -150,6 +160,8 @@ final class SaleController
             'cart_payload' => $validated['cart_payload'],
         ])->load('customer:id,name');
 
+        ErpCache::bump('pos_holds');
+
         return $this->created($hold, 'Sale put on hold.');
     }
 
@@ -160,13 +172,14 @@ final class SaleController
         }
 
         $hold->delete();
+        ErpCache::bump('pos_holds');
 
         return $this->success(message: 'Held order removed.');
     }
 
     public function returnsIndex(): JsonResponse
     {
-        $returns = SaleReturn::query()
+        $returns = ErpCache::remember('sales', 'returns', 180, static fn (): array => SaleReturn::query()
             ->with(['sale:id,invoice_no', 'customer:id,name'])
             ->withCount('items')
             ->orderByDesc('date')
@@ -182,7 +195,8 @@ final class SaleController
                 'items_count' => $r->items_count,
                 'total_return_amount' => (float) $r->total_return_amount,
                 'reason' => $r->reason,
-            ]);
+            ])
+            ->all());
 
         return $this->success($returns);
     }

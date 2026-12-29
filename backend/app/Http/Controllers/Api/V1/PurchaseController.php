@@ -77,10 +77,11 @@ final class PurchaseController
 
     public function requisitionsIndex(Request $request): JsonResponse
     {
-        $requisitions = PurchaseRequisition::query()
+        $status = $request->query('status') ? (string) $request->query('status') : '';
+        $requisitions = ErpCache::remember('purchases', 'requisitions.'.$status, 180, static fn (): array => PurchaseRequisition::query()
             ->with('supplier:id,name')
             ->withCount('items')
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', (string) $s))
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(100)
@@ -95,7 +96,8 @@ final class PurchaseController
                 'status' => $r->status,
                 'items_count' => $r->items_count,
                 'total_amount' => (float) $r->total_amount,
-            ]);
+            ])
+            ->all());
 
         return $this->success($requisitions);
     }
@@ -117,6 +119,8 @@ final class PurchaseController
             'created_by' => $request->user()?->id,
         ]);
 
+        ErpCache::bump('purchases');
+
         return $this->created([
             'id' => $req->id,
             'invoice_no' => $req->invoice_no,
@@ -131,6 +135,7 @@ final class PurchaseController
         ]);
 
         $requisition->update(['status' => $validated['status']]);
+        ErpCache::bump('purchases');
 
         return $this->success(['id' => $requisition->id, 'status' => $requisition->status], 'Requisition status updated.');
     }

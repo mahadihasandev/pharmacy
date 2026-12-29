@@ -10,6 +10,7 @@ use App\Http\Requests\Accounting\VoucherRequest;
 use App\Models\Account;
 use App\Models\Voucher;
 use App\Services\AccountingService;
+use App\Support\ErpCache;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,9 +72,10 @@ final class AccountingController
 
     public function vouchersIndex(Request $request): JsonResponse
     {
-        $vouchers = Voucher::query()
+        $type = $request->query('voucher_type') ? (string) $request->query('voucher_type') : '';
+        $vouchers = ErpCache::remember('accounting', 'vouchers.'.$type, 180, static fn (): array => Voucher::query()
             ->with('entries.account:id,code,name')
-            ->when($request->query('voucher_type'), fn ($q, $t) => $q->where('voucher_type', (string) $t))
+            ->when($type !== '', fn ($q) => $q->where('voucher_type', $type))
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(100)
@@ -92,8 +94,9 @@ final class AccountingController
                     'account_code' => $e->account->code,
                     'debit' => (float) $e->debit,
                     'credit' => (float) $e->credit,
-                ]),
-            ]);
+                ])->all(),
+            ])
+            ->all());
 
         return $this->success($vouchers);
     }

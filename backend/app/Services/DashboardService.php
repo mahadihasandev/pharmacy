@@ -8,12 +8,12 @@ use App\Enums\PartyType;
 use App\Models\Company;
 use App\Models\Party;
 use App\Models\Product;
-use App\Models\ProductBatch;
 use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\VoucherEntry;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 final class DashboardService
 {
@@ -33,32 +33,61 @@ final class DashboardService
             $today = now()->toDateString();
             $monthStart = now()->startOfMonth()->toDateString();
 
-            $todayPurchase = (float) Purchase::query()->whereDate('date', $today)->sum('grand_total');
-            $monthPurchase = (float) Purchase::query()->whereDate('date', '>=', $monthStart)->sum('grand_total');
-            $allTimePurchase = (float) Purchase::query()->sum('grand_total');
+            $purchaseAgg = Purchase::query()
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN date = ? THEN grand_total ELSE 0 END), 0) as today_total, '
+                    .'COALESCE(SUM(CASE WHEN date >= ? THEN grand_total ELSE 0 END), 0) as month_total, '
+                    .'COALESCE(SUM(grand_total), 0) as all_total',
+                    [$today, $monthStart],
+                )
+                ->first();
+            $todayPurchase = (float) ($purchaseAgg->today_total ?? 0);
+            $monthPurchase = (float) ($purchaseAgg->month_total ?? 0);
+            $allTimePurchase = (float) ($purchaseAgg->all_total ?? 0);
 
-            $todaySaleAgg = Sale::query()
-                ->whereDate('date', $today)
-                ->selectRaw('COUNT(*) as invoices, COALESCE(SUM(grand_total), 0) as net, COALESCE(SUM(gross_amount), 0) as gross, COALESCE(SUM(discount_amount + spl_discount_amount), 0) as discount, COALESCE(SUM(total_cost), 0) as cost')
+            $saleAgg = Sale::query()
+                ->where('date', '>=', $monthStart)
+                ->selectRaw(
+                    'SUM(CASE WHEN date = ? THEN 1 ELSE 0 END) as today_invoices, '
+                    .'COALESCE(SUM(CASE WHEN date = ? THEN grand_total ELSE 0 END), 0) as today_net, '
+                    .'COALESCE(SUM(CASE WHEN date = ? THEN gross_amount ELSE 0 END), 0) as today_gross, '
+                    .'COALESCE(SUM(CASE WHEN date = ? THEN (discount_amount + spl_discount_amount) ELSE 0 END), 0) as today_discount, '
+                    .'COALESCE(SUM(CASE WHEN date = ? THEN total_cost ELSE 0 END), 0) as today_cost, '
+                    .'COALESCE(SUM(grand_total), 0) as month_net, '
+                    .'COALESCE(SUM(gross_amount), 0) as month_gross, '
+                    .'COALESCE(SUM(total_cost), 0) as month_cost',
+                    [$today, $today, $today, $today, $today],
+                )
                 ->first();
 
-            $monthSaleAgg = Sale::query()
-                ->whereDate('date', '>=', $monthStart)
-                ->selectRaw('COALESCE(SUM(grand_total), 0) as net, COALESCE(SUM(gross_amount), 0) as gross, COALESCE(SUM(total_cost), 0) as cost')
-                ->first();
+            $monthSaleReturns = (float) SaleReturn::query()->where('date', '>=', $monthStart)->sum('total_return_amount');
 
-            $monthSaleReturns = (float) SaleReturn::query()->whereDate('date', '>=', $monthStart)->sum('total_return_amount');
+            $expenseBreakdown = DB::table('voucher_entries as ve')
+                ->join('accounts as a', 'a.id', '=', 've.account_id')
+                ->join('account_subsidiaries as s', 's.id', '=', 'a.account_subsidiary_id')
+                ->join('account_controls as c', 'c.id', '=', 's.account_control_id')
+                ->join('account_groups as g', 'g.id', '=', 'c.account_group_id')
+                ->where('ve.date', '>=', $monthStart)
+                ->where('g.name', 'Expenses')
+                ->groupBy(['a.id', 'a.name'])
+                ->selectRaw('a.name, COALESCE(SUM(ve.debit - ve.credit), 0) as total')
+                ->get()
+                ->map(static fn ($row): array => [
+                    'name' => (string) $row->name,
+                    'amount' => round((float) $row->total, 2),
+                ])
+                ->all();
 
-            $monthExpense = (float) VoucherEntry::query()
-                ->whereDate('date', '>=', $monthStart)
-                ->whereHas('account.subsidiary.control.group', fn ($q) => $q->where('name', 'Expenses'))
-                ->selectRaw('COALESCE(SUM(debit - credit), 0) as net')
-                ->value('net');
+            $monthExpense = round(array_sum(array_column($expenseBreakdown, 'amount')), 2);
+            $expenseBreakdown = array_values(array_filter(
+                $expenseBreakdown,
+                static fn (array $row): bool => $row['amount'] > 0,
+            ));
 
-            $todayNetSale = (float) ($todaySaleAgg->net ?? 0);
-            $todayProfit = round($todayNetSale - (float) ($todaySaleAgg->cost ?? 0), 2);
-            $monthNetSale = (float) ($monthSaleAgg->net ?? 0);
-            $monthEstimatedProfit = round($monthNetSale - (float) ($monthSaleAgg->cost ?? 0) - $monthSaleReturns - $monthExpense, 2);
+            $todayNetSale = (float) ($saleAgg->today_net ?? 0);
+            $todayProfit = round($todayNetSale - (float) ($saleAgg->today_cost ?? 0), 2);
+            $monthNetSale = (float) ($saleAgg->month_net ?? 0);
+            $monthEstimatedProfit = round($monthNetSale - (float) ($saleAgg->month_cost ?? 0) - $monthSaleReturns - $monthExpense, 2);
 
             $lowStockProducts = Product::query()
                 ->with(['supplier:id,name', 'bigUnit:id,name'])
@@ -126,40 +155,38 @@ final class DashboardService
                 ];
             }
 
-            $expenseBreakdown = VoucherEntry::query()
-                ->with('account:id,name')
-                ->whereDate('date', '>=', $monthStart)
-                ->whereHas('account.subsidiary.control.group', fn ($q) => $q->where('name', 'Expenses'))
-                ->groupBy('account_id')
-                ->selectRaw('account_id, COALESCE(SUM(debit - credit), 0) as total')
-                ->get()
-                ->map(fn ($row): array => [
-                    'name' => $row->account->name,
-                    'amount' => round((float) $row->total, 2),
-                ])
-                ->filter(fn (array $row): bool => $row['amount'] > 0)
-                ->values()
-                ->all();
+            $company = Cache::remember('erp.company.summary', now()->addMinutes(10), static function (): array {
+                $c = Company::query()->first();
 
-            $company = Company::query()->first();
+                return [
+                    'name' => $c?->name ?? 'Infinite Pharma',
+                    'business_type' => $c?->business_type ?? '',
+                    'phone' => $c?->phone ?? '',
+                    'email' => $c?->email ?? '',
+                    'currency_symbol' => $c?->currency_symbol ?? '৳',
+                    'vat_no' => $c?->vat_no ?? '',
+                    'address' => $c?->address ?? '',
+                    'sale_note' => $c?->sale_note ?? '',
+                ];
+            });
 
             return [
-                'company_name' => $company?->name ?? 'Infinite Pharma',
-                'currency' => $company?->currency_symbol ?? '৳',
+                'company_name' => $company['name'],
+                'currency' => $company['currency_symbol'],
                 'today' => [
                     'purchase' => round($todayPurchase, 2),
                     'month_purchase' => round($monthPurchase, 2),
                     'sale_net' => round($todayNetSale, 2),
-                    'sale_gross' => round((float) ($todaySaleAgg->gross ?? 0), 2),
+                    'sale_gross' => round((float) ($saleAgg->today_gross ?? 0), 2),
                     'sale_profit' => $todayProfit,
-                    'sale_discount' => round((float) ($todaySaleAgg->discount ?? 0), 2),
+                    'sale_discount' => round((float) ($saleAgg->today_discount ?? 0), 2),
                     'month_expense' => round($monthExpense, 2),
                     'total_purchase' => round($allTimePurchase, 2),
-                    'invoices_count' => (int) ($todaySaleAgg->invoices ?? 0),
+                    'invoices_count' => (int) ($saleAgg->today_invoices ?? 0),
                 ],
                 'monthly' => [
                     'sale_net' => round($monthNetSale, 2),
-                    'sale_gross' => round((float) ($monthSaleAgg->gross ?? 0), 2),
+                    'sale_gross' => round((float) ($saleAgg->month_gross ?? 0), 2),
                     'purchase' => round($monthPurchase, 2),
                     'estimated_profit' => $monthEstimatedProfit,
                     'total_products' => Product::query()->where('is_active', true)->count(),

@@ -57,10 +57,13 @@ final class InventoryController
 
     public function batchDetails(Request $request): JsonResponse
     {
-        $batches = ProductBatch::query()
+        $productId = $request->query('product_id') ? (int) $request->query('product_id') : 0;
+        $onlyAvailable = $request->query('only_available') === '1';
+
+        $fetcher = static fn (): array => ProductBatch::query()
             ->with(['product:id,name,code,pack_conversion', 'supplier:id,name'])
-            ->when($request->query('product_id'), fn ($q, $id) => $q->where('product_id', (int) $id))
-            ->when($request->query('only_available') === '1', fn ($q) => $q->where('remaining_small_qty', '>', 0))
+            ->when($productId > 0, fn ($q) => $q->where('product_id', $productId))
+            ->when($onlyAvailable, fn ($q) => $q->where('remaining_small_qty', '>', 0))
             ->orderBy('expiry_date')
             ->limit(200)
             ->get()
@@ -90,7 +93,12 @@ final class InventoryController
                     'bonus_big_qty' => round($b->bonus_small_qty / $conv, 2),
                     'expiry_status' => $expiryStatus,
                 ];
-            });
+            })
+            ->all();
+
+        $batches = $productId === 0
+            ? ErpCache::remember('inventory', 'batches.'.($onlyAvailable ? 'avail' : 'all'), 180, $fetcher)
+            : $fetcher();
 
         return $this->success($batches);
     }
@@ -136,7 +144,7 @@ final class InventoryController
 
     public function adjustmentsIndex(): JsonResponse
     {
-        $adjustments = StockAdjustment::query()
+        $adjustments = ErpCache::remember('inventory', 'adjustments', 180, static fn (): array => StockAdjustment::query()
             ->withCount('items')
             ->orderByDesc('date')
             ->orderByDesc('id')
@@ -149,7 +157,8 @@ final class InventoryController
                 'type' => $a->type,
                 'note' => $a->note,
                 'items_count' => $a->items_count,
-            ]);
+            ])
+            ->all());
 
         return $this->success($adjustments);
     }
