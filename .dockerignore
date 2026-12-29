@@ -1,0 +1,17 @@
+.git
+.gitignore
+e2e
+employee-credentials.txt
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/.phpunit*
+backend/database/*.sqlite*
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+backend/tests/
+backend/vendor/
+node_modules/
