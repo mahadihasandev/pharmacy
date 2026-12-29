@@ -36,6 +36,9 @@ RUN composer install \
 COPY backend/ .
 
 RUN rm -f database/database.sqlite* .env \
+    && cp /usr/local/bin/frankenphp /tmp/frankenphp \
+    && mv /tmp/frankenphp /usr/local/bin/frankenphp \
+    && chmod 755 /usr/local/bin/frankenphp \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache \
     && composer dump-autoload --optimize --classmap-authoritative --no-dev \
