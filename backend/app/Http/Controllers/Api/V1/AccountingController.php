@@ -13,6 +13,7 @@ use App\Services\AccountingService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 final class AccountingController
 {
@@ -27,9 +28,12 @@ final class AccountingController
 
     public function accountsList(Request $request): JsonResponse
     {
-        $accounts = Account::query()
+        $paymentOnly = $request->query('payment_only') === '1';
+        $cacheKey = $paymentOnly ? 'erp.accounts.list.payment' : 'erp.accounts.list.all';
+
+        $accounts = Cache::remember($cacheKey, now()->addMinutes(15), static fn (): array => Account::query()
             ->with('subsidiary.control.group')
-            ->when($request->query('payment_only') === '1', fn ($q) => $q->where('is_payment_account', true))
+            ->when($paymentOnly, fn ($q) => $q->where('is_payment_account', true))
             ->where('is_active', true)
             ->orderBy('code')
             ->get()
@@ -42,7 +46,8 @@ final class AccountingController
                 'subsidiary' => $a->subsidiary->name,
                 'is_payment_account' => $a->is_payment_account,
                 'opening_balance' => (float) $a->opening_balance,
-            ]);
+            ])
+            ->all());
 
         return $this->success($accounts);
     }

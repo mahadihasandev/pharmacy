@@ -13,6 +13,7 @@ use App\Services\PartyService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 final class PartyController
 {
@@ -22,12 +23,21 @@ final class PartyController
 
     public function index(Request $request): JsonResponse
     {
-        $parties = $this->partyService->list(
-            $request->query('type') ? (string) $request->query('type') : null,
-            $request->query('search') ? (string) $request->query('search') : null,
-        );
+        $type = $request->query('type') ? (string) $request->query('type') : null;
+        $search = $request->query('search') ? (string) $request->query('search') : null;
 
-        return $this->success(PartyResource::collection($parties));
+        if ($search === null && in_array($type, [null, 'customer', 'supplier'], true)) {
+            $cacheKey = 'erp.parties.'.($type ?? 'all');
+            $rows = Cache::remember(
+                $cacheKey,
+                now()->addMinutes(5),
+                fn (): array => PartyResource::collection($this->partyService->list($type, null))->resolve(),
+            );
+
+            return $this->success($rows);
+        }
+
+        return $this->success(PartyResource::collection($this->partyService->list($type, $search)));
     }
 
     public function store(PartyRequest $request): JsonResponse
@@ -40,6 +50,9 @@ final class PartyController
     public function update(PartyRequest $request, Party $party): JsonResponse
     {
         $party->update($request->validated());
+        Cache::forget('erp.parties.all');
+        Cache::forget('erp.parties.customer');
+        Cache::forget('erp.parties.supplier');
 
         return $this->success(new PartyResource($party->fresh('account:id,code,name')), 'Party updated.');
     }

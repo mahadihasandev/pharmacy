@@ -40,7 +40,18 @@ services:
       - key: SESSION_DRIVER
         value: cookie
       - key: CACHE_STORE
-        value: file
+        value: failover
+      - key: REDIS_CLIENT
+        value: phpredis
+      - key: REDIS_PERSISTENT
+        value: true
+      - key: REDIS_CACHE_DB
+        value: 0
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: infinite-pharma-redis
+          property: connectionString
       - key: QUEUE_CONNECTION
         value: database
       - key: SESSION_ENCRYPT
@@ -49,3 +60,10 @@ services:
         value: true
       - key: SEED_ON_BOOT
         value: true
+
+  - type: keyvalue
+    name: infinite-pharma-redis
+    region: singapore
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

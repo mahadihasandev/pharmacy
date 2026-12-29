@@ -111,49 +111,51 @@ final class AccountingService
      */
     public function chartOfAccounts(): array
     {
-        $totals = $this->accountActivityTotals();
+        return Cache::remember(self::COA_CACHE_KEY, now()->addMinutes(5), function (): array {
+            $totals = $this->accountActivityTotals();
 
-        return AccountGroup::query()
-            ->with([
-                'controls.subsidiaries.accounts' => fn ($q) => $q->orderBy('code'),
-            ])
-            ->orderBy('id')
-            ->get()
-            ->map(function (AccountGroup $group) use ($totals): array {
-                $isDebitNormal = $group->balance_type === BalanceType::Debit;
+            return AccountGroup::query()
+                ->with([
+                    'controls.subsidiaries.accounts' => fn ($q) => $q->orderBy('code'),
+                ])
+                ->orderBy('id')
+                ->get()
+                ->map(function (AccountGroup $group) use ($totals): array {
+                    $isDebitNormal = $group->balance_type === BalanceType::Debit;
 
-                return [
-                    'id' => $group->id,
-                    'name' => $group->name,
-                    'balance_type' => $group->balance_type->value,
-                    'controls' => $group->controls->map(fn ($control): array => [
-                        'id' => $control->id,
-                        'name' => $control->name,
-                        'subsidiaries' => $control->subsidiaries->map(fn ($sub): array => [
-                            'id' => $sub->id,
-                            'name' => $sub->name,
-                            'accounts' => $sub->accounts->map(function (Account $account) use ($totals, $isDebitNormal): array {
-                                $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
-                                $net = $isDebitNormal
-                                    ? (float) $account->opening_balance + $act['debit'] - $act['credit']
-                                    : (float) $account->opening_balance + $act['credit'] - $act['debit'];
+                    return [
+                        'id' => $group->id,
+                        'name' => $group->name,
+                        'balance_type' => $group->balance_type->value,
+                        'controls' => $group->controls->map(fn ($control): array => [
+                            'id' => $control->id,
+                            'name' => $control->name,
+                            'subsidiaries' => $control->subsidiaries->map(fn ($sub): array => [
+                                'id' => $sub->id,
+                                'name' => $sub->name,
+                                'accounts' => $sub->accounts->map(function (Account $account) use ($totals, $isDebitNormal): array {
+                                    $act = $totals[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+                                    $net = $isDebitNormal
+                                        ? (float) $account->opening_balance + $act['debit'] - $act['credit']
+                                        : (float) $account->opening_balance + $act['credit'] - $act['debit'];
 
-                                return [
-                                    'id' => $account->id,
-                                    'code' => $account->code,
-                                    'name' => $account->name,
-                                    'opening_balance' => (float) $account->opening_balance,
-                                    'is_payment_account' => $account->is_payment_account,
-                                    'is_system' => $account->is_system,
-                                    'balance' => round($net, 2),
-                                ];
-                            })->values()->all(),
+                                    return [
+                                        'id' => $account->id,
+                                        'code' => $account->code,
+                                        'name' => $account->name,
+                                        'opening_balance' => (float) $account->opening_balance,
+                                        'is_payment_account' => $account->is_payment_account,
+                                        'is_system' => $account->is_system,
+                                        'balance' => round($net, 2),
+                                    ];
+                                })->values()->all(),
+                            ])->values()->all(),
                         ])->values()->all(),
-                    ])->values()->all(),
-                ];
-            })
-            ->values()
-            ->all();
+                    ];
+                })
+                ->values()
+                ->all();
+        });
     }
 
     /**
@@ -415,6 +417,11 @@ final class AccountingService
     {
         Cache::forget(self::COA_CACHE_KEY);
         Cache::forget('erp.accounts.system_keys');
+        Cache::forget('erp.accounts.list.all');
+        Cache::forget('erp.accounts.list.payment');
+        Cache::forget('erp.parties.all');
+        Cache::forget('erp.parties.customer');
+        Cache::forget('erp.parties.supplier');
         Cache::forget(DashboardService::CACHE_KEY);
     }
 

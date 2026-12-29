@@ -6,6 +6,7 @@ RUN apk add --no-cache \
     oniguruma-dev \
     curl \
     unzip \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
     && docker-php-ext-install -j"$(nproc)" \
     pdo_pgsql \
     pdo_sqlite \
@@ -13,7 +14,9 @@ RUN apk add --no-cache \
     bcmath \
     opcache \
     pcntl \
-    && apk del --no-cache postgresql-dev sqlite-dev oniguruma-dev \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && apk del --no-cache .build-deps postgresql-dev sqlite-dev oniguruma-dev \
     && apk add --no-cache libpq sqlite-libs
 
 RUN { \
