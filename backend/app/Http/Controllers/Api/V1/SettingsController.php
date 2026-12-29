@@ -32,6 +32,7 @@ final class SettingsController
         $company = Company::query()->firstOrFail();
         $company->update($request->validated());
         Cache::forget(DashboardService::CACHE_KEY);
+        Cache::forget('erp.company.summary');
 
         return $this->success($company->fresh(), 'Company settings updated.');
     }

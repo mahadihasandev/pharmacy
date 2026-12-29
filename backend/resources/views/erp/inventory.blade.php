@@ -61,6 +61,7 @@
         if (st) q.set('stock_status', st);
         if (s) q.set('search', s);
         const box = document.getElementById('inv-stock-box');
+        box.innerHTML = ERP.skeletonTable(6, 5);
         try {
             const res = await ERP.api(`/api/v1/inventory/stock-in-hand?${q.toString()}`);
             const rows = res.data || [];
@@ -75,6 +76,8 @@
     };
 
     const loadSecondary = async () => {
+        document.getElementById('inv-batches-box').innerHTML = ERP.skeletonTable(5, 5);
+        document.getElementById('adj-list-box').innerHTML = ERP.skeletonTable(4, 5);
         try {
             const [bRes, aRes, pRes] = await Promise.all([
                 ERP.api('/api/v1/inventory/batch-details?only_available=1'),

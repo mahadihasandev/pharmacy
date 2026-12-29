@@ -94,6 +94,11 @@
     };
 
     const loadAll = async () => {
+        document.getElementById('acc-coa-box').innerHTML = ERP.skeletonTable(5, 3);
+        document.getElementById('v-list-box').innerHTML = ERP.skeletonTable(4, 5);
+        document.getElementById('acc-trial-box').innerHTML = ERP.skeletonTable(5, 5);
+        document.getElementById('acc-income-box').innerHTML = ERP.skeletonTable(5, 2);
+        document.getElementById('acc-balance-box').innerHTML = ERP.skeletonTable(5, 2);
         try {
             const [coaRes, accRes, vRes, tbRes, incRes, bsRes] = await Promise.all([
                 ERP.api('/api/v1/accounting/coa'),
@@ -155,23 +160,26 @@
 
     document.getElementById('v-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-            const res = await ERP.api('/api/v1/accounting/vouchers', {
-                method: 'POST',
-                body: {
-                    voucher_type: document.getElementById('v-type').value,
-                    date: document.getElementById('v-date').value,
-                    reference: document.getElementById('v-ref').value || undefined,
-                    narration: document.getElementById('v-narration').value,
-                    entries: vLines,
-                },
-            });
-            ERP.toast(res.message);
-            document.getElementById('v-narration').value = '';
-            loadAll();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = document.getElementById('v-submit-btn');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/accounting/vouchers', {
+                    method: 'POST',
+                    body: {
+                        voucher_type: document.getElementById('v-type').value,
+                        date: document.getElementById('v-date').value,
+                        reference: document.getElementById('v-ref').value || undefined,
+                        narration: document.getElementById('v-narration').value,
+                        entries: vLines,
+                    },
+                });
+                ERP.toast(res.message);
+                document.getElementById('v-narration').value = '';
+                loadAll();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Posting...');
     });
 
     loadAll();

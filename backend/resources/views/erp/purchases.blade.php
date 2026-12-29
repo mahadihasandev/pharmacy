@@ -68,6 +68,8 @@
     document.getElementById('pur-date').value = ERP.todayIso();
 
     const loadAll = async () => {
+        document.getElementById('pur-list-box').innerHTML = ERP.skeletonTable(5, 7);
+        document.getElementById('req-list-box').innerHTML = ERP.skeletonTable(4, 6);
         try {
             const [pRes, rRes, sRes, prRes, aRes] = await Promise.all([
                 ERP.api('/api/v1/purchases'),
@@ -157,28 +159,31 @@
 
     document.getElementById('pur-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-            const res = await ERP.api('/api/v1/purchases', {
-                method: 'POST',
-                body: {
-                    supplier_id: Number(document.getElementById('pur-supplier').value),
-                    purchase_type: 'supplier_wise',
-                    reference_bill_no: document.getElementById('pur-ref').value || undefined,
-                    date: document.getElementById('pur-date').value,
-                    discount_type: document.getElementById('pur-disc-type').value,
-                    discount_value: Number(document.getElementById('pur-disc-val').value || 0),
-                    paid_amount: Number(document.getElementById('pur-paid').value || 0),
-                    payment_account_id: Number(document.getElementById('pur-pay-acc').value),
-                    items: rows,
-                },
-            });
-            ERP.toast(res.message);
-            rows = [];
-            tabCtl.setTab('list');
-            loadAll();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/purchases', {
+                    method: 'POST',
+                    body: {
+                        supplier_id: Number(document.getElementById('pur-supplier').value),
+                        purchase_type: 'supplier_wise',
+                        reference_bill_no: document.getElementById('pur-ref').value || undefined,
+                        date: document.getElementById('pur-date').value,
+                        discount_type: document.getElementById('pur-disc-type').value,
+                        discount_value: Number(document.getElementById('pur-disc-val').value || 0),
+                        paid_amount: Number(document.getElementById('pur-paid').value || 0),
+                        payment_account_id: Number(document.getElementById('pur-pay-acc').value),
+                        items: rows,
+                    },
+                });
+                ERP.toast(res.message);
+                rows = [];
+                tabCtl.setTab('list');
+                loadAll();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Posting...');
     });
 
     document.getElementById('req-load-btn').addEventListener('click', async () => {

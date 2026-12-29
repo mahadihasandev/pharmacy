@@ -13,9 +13,10 @@
             document.documentElement.classList.add('dark');
         }
     </script>
-    <link rel="stylesheet" href="{{ asset('erp/erp.css') }}">
+    <link rel="stylesheet" href="{{ asset('erp/erp.css') }}?v={{ @filemtime(public_path('erp/erp.css')) ?: 1 }}">
 </head>
 <body>
+<div id="erp-nav-progress" class="erp-nav-progress" aria-hidden="true"></div>
 <div class="erp-auth-shell">
     <div class="erp-auth-card" style="display:flex;flex-direction:column;gap:0.75rem;">
         <div style="display:flex;justify-content:flex-end;">
@@ -83,7 +84,7 @@
 </div>
 
 <div id="erp-toast-root" class="erp-toast-root" aria-live="polite"></div>
-<script src="{{ asset('erp/erp.js') }}"></script>
+<script src="{{ asset('erp/erp.js') }}?v={{ @filemtime(public_path('erp/erp.js')) ?: 1 }}"></script>
 <script>
 (() => {
     let mode = 'login';
@@ -114,33 +115,33 @@
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.classList.add('hidden');
-        submitBtn.disabled = true;
+        await ERP.withLoading(submitBtn, async () => {
+            try {
+                const payload = mode === 'login'
+                    ? {
+                        email: document.getElementById('auth-email').value,
+                        password: document.getElementById('auth-password').value,
+                      }
+                    : {
+                        name: document.getElementById('auth-name').value,
+                        email: document.getElementById('auth-email').value,
+                        password: document.getElementById('auth-password').value,
+                        password_confirmation: document.getElementById('auth-confirm').value,
+                      };
 
-        try {
-            const payload = mode === 'login'
-                ? {
-                    email: document.getElementById('auth-email').value,
-                    password: document.getElementById('auth-password').value,
-                  }
-                : {
-                    name: document.getElementById('auth-name').value,
-                    email: document.getElementById('auth-email').value,
-                    password: document.getElementById('auth-password').value,
-                    password_confirmation: document.getElementById('auth-confirm').value,
-                  };
-
-            await ERP.api(mode === 'login' ? '/session/login' : '/session/register', {
-                method: 'POST',
-                body: payload,
-            });
-            window.location.reload();
-        } catch (err) {
-            const msg = ERP.firstError(err, 'Authentication failed.');
-            errEl.textContent = msg;
-            errEl.classList.remove('hidden');
-            ERP.toast(msg, 'error');
-            submitBtn.disabled = false;
-        }
+                await ERP.api(mode === 'login' ? '/session/login' : '/session/register', {
+                    method: 'POST',
+                    body: payload,
+                });
+                ERP.startNavProgress();
+                window.location.reload();
+            } catch (err) {
+                const msg = ERP.firstError(err, 'Authentication failed.');
+                errEl.textContent = msg;
+                errEl.classList.remove('hidden');
+                ERP.toast(msg, 'error');
+            }
+        }, mode === 'login' ? 'Signing in...' : 'Creating account...');
     });
 })();
 </script>

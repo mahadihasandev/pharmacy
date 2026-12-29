@@ -28,9 +28,10 @@ $todayLabel = now()->format('d M Y');
             document.documentElement.classList.add('dark');
         }
     </script>
-    <link rel="stylesheet" href="{{ asset('erp/erp.css') }}">
+    <link rel="stylesheet" href="{{ asset('erp/erp.css') }}?v={{ @filemtime(public_path('erp/erp.css')) ?: 1 }}">
 </head>
 <body>
+<div id="erp-nav-progress" class="erp-nav-progress" aria-hidden="true"></div>
 <div class="erp-shell">
     <aside id="erp-desktop-sidebar" class="erp-sidebar desktop-sidebar">
         <div class="erp-sidebar-inner">
@@ -167,7 +168,7 @@ $todayLabel = now()->format('d M Y');
 </div>
 
 <div id="erp-toast-root" class="erp-toast-root" aria-live="polite"></div>
-<script src="{{ asset('erp/erp.js') }}"></script>
+<script src="{{ asset('erp/erp.js') }}?v={{ @filemtime(public_path('erp/erp.js')) ?: 1 }}"></script>
 @stack('scripts')
 </body>
 </html>

@@ -29,6 +29,7 @@
 
     const loadSalesProfit = async () => {
         const box = document.getElementById('rep-sp-box');
+        box.innerHTML = ERP.skeletonTable(5, 6);
         try {
             const res = await ERP.api('/api/v1/reports/sales-profit');
             const rows = res.data || [];
@@ -45,6 +46,8 @@
     };
 
     const loadOtherReports = async () => {
+        document.getElementById('rep-sa-box').innerHTML = ERP.skeletonTable(5, 5);
+        document.getElementById('rep-due-box').innerHTML = ERP.skeletonTable(5, 3);
         try {
             const [saRes, dueRes] = await Promise.all([ERP.api('/api/v1/reports/stock-alert'), ERP.api('/api/v1/reports/due-customers')]);
             const sa = saRes.data || [];

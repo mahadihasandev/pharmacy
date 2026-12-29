@@ -176,6 +176,7 @@
 
     const loadProducts = async () => {
         const area = document.getElementById('pos-catalog-area');
+        area.innerHTML = ERP.skeletonCards(8);
         const q = new URLSearchParams({ active_only: '1', per_page: '24' });
         if (state.search) q.set('search', state.search);
         if (state.typeId) q.set('product_type_id', state.typeId);
@@ -444,29 +445,31 @@
     });
 
     document.getElementById('pos-clear-btn').addEventListener('click', resetCart);
-    document.getElementById('pos-pay-save-btn').addEventListener('click', () => submitSale(false));
-    document.getElementById('pos-pay-print-btn').addEventListener('click', () => submitSale(true));
+    document.getElementById('pos-pay-save-btn').addEventListener('click', (e) => ERP.withLoading(e.currentTarget, () => submitSale(false), 'Saving...'));
+    document.getElementById('pos-pay-print-btn').addEventListener('click', (e) => ERP.withLoading(e.currentTarget, () => submitSale(true), 'Processing...'));
     document.getElementById('pos-instant-btn').addEventListener('click', () => openInstant(state.products[0]));
     document.getElementById('pos-add-customer-btn').addEventListener('click', () => ERP.openModal('pos-customer-modal'));
 
-    document.getElementById('pos-hold-btn').addEventListener('click', async () => {
+    document.getElementById('pos-hold-btn').addEventListener('click', async (e) => {
         if (!state.cart.length) {
             ERP.toast('Cart is empty.', 'error');
             return;
         }
-        try {
-            const res = await ERP.api('/api/v1/pos-holds', {
-                method: 'POST',
-                body: { customer_id: Number(document.getElementById('pos-customer').value), cart_payload: state.cart },
-            });
-            resetCart();
-            const holdsRes = await ERP.api('/api/v1/pos-holds');
-            state.holds = holdsRes.data || [];
-            document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
-            ERP.toast(res.message);
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        await ERP.withLoading(e.currentTarget, async () => {
+            try {
+                const res = await ERP.api('/api/v1/pos-holds', {
+                    method: 'POST',
+                    body: { customer_id: Number(document.getElementById('pos-customer').value), cart_payload: state.cart },
+                });
+                resetCart();
+                const holdsRes = await ERP.api('/api/v1/pos-holds');
+                state.holds = holdsRes.data || [];
+                document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
+                ERP.toast(res.message);
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        });
     });
 
     document.getElementById('pos-holds-btn').addEventListener('click', () => {

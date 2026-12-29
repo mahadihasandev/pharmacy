@@ -12,6 +12,7 @@ use App\Services\DashboardService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 final class ErpViewController
 {
@@ -98,7 +99,14 @@ final class ErpViewController
         $config = self::PAGES[$page] ?? self::PAGES['dashboard'];
         $allowed = $this->canAccess($user, $config['permission']);
 
-        $company = Company::query()->first();
+        $company = Cache::remember('erp.company.summary', now()->addMinutes(10), static function (): array {
+            $c = Company::query()->first();
+
+            return [
+                'name' => $c?->name ?? 'Infinite Pharma',
+                'currency_symbol' => $c?->currency_symbol ?? '৳',
+            ];
+        });
         $navGroups = $this->visibleNavGroups($user);
         $quickActions = array_values(array_filter(
             self::HEADER_QUICK_ACTIONS,
@@ -108,8 +116,8 @@ final class ErpViewController
         $shared = [
             'currentUser' => $user,
             'isAdmin' => $user->role === UserRole::Admin,
-            'companyName' => $company?->name ?? 'Infinite Pharma',
-            'currency' => $company?->currency_symbol ?? '৳',
+            'companyName' => $company['name'],
+            'currency' => $company['currency_symbol'],
             'navGroups' => $navGroups,
             'quickActions' => $quickActions,
             'currentPath' => '/'.ltrim($request->path(), '/'),

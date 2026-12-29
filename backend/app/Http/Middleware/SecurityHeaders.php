@@ -22,6 +22,8 @@ final class SecurityHeaders
 
         if ($request->is('api/*', 'session/*')) {
             $response->headers->set('Cache-Control', 'no-store, private');
+        } elseif ($request->is('erp/*')) {
+            $response->headers->set('Cache-Control', 'public, max-age=31536000, immutable');
         }
 
         return $response;

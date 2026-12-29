@@ -111,6 +111,52 @@ window.ERP = (() => {
     if (el) el.classList.remove('open');
   };
 
+  const startNavProgress = () => {
+    document.getElementById('erp-nav-progress')?.classList.add('active');
+    document.querySelector('.erp-main')?.classList.add('erp-page-fading');
+  };
+
+  const stopNavProgress = () => {
+    document.getElementById('erp-nav-progress')?.classList.remove('active');
+    document.querySelector('.erp-main')?.classList.remove('erp-page-fading');
+  };
+
+  const skeletonTable = (rows = 5, cols = 5) => `
+    <div class="erp-table-wrap" aria-busy="true" aria-label="Loading records">
+      <table class="erp-table">
+        <thead><tr>${Array.from({ length: cols }, () => '<th><div class="erp-skel" style="height:0.65rem;width:4.5rem;"></div></th>').join('')}</tr></thead>
+        <tbody>${Array.from({ length: rows }, () => `<tr>${Array.from({ length: cols }, (_, idx) => `<td><div class="erp-skel" style="height:0.75rem;width:${idx === 0 ? '85%' : '60%'};"></div></td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+
+  const skeletonCards = (count = 8) => `
+    <div class="pos-product-grid" aria-busy="true" aria-label="Loading catalog">
+      ${Array.from({ length: count }, () => `
+        <div class="erp-skel-card">
+          <div class="erp-skel" style="height:0.6rem;width:40%;"></div>
+          <div class="erp-skel" style="height:0.85rem;width:88%;"></div>
+          <div class="erp-skel" style="height:0.65rem;width:65%;"></div>
+          <div style="display:flex;justify-content:space-between;margin-top:0.35rem;">
+            <div class="erp-skel" style="height:0.85rem;width:38%;"></div>
+            <div class="erp-skel" style="height:0.85rem;width:28%;"></div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+
+  const withLoading = async (btn, fn, loadingLabel = null) => {
+    if (!btn) return fn();
+    const prevHtml = btn.innerHTML;
+    const prevDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="erp-spinner" aria-hidden="true"></span>${loadingLabel ? ` <span>${esc(loadingLabel)}</span>` : ` <span>${prevHtml}</span>`}`;
+    try {
+      return await fn();
+    } finally {
+      btn.disabled = prevDisabled;
+      btn.innerHTML = prevHtml;
+    }
+  };
+
   const initShell = () => {
     // Theme toggle
     const applyThemeLabel = () => {
@@ -169,6 +215,26 @@ window.ERP = (() => {
         if (e.target === backdrop) backdrop.classList.remove('open');
       });
     });
+
+    // Top loading progress bar on page navigation
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[href]');
+      if (!link) return;
+      const href = link.getAttribute('href') || '';
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        link.target === '_blank' ||
+        href.startsWith('#') ||
+        href.startsWith('javascript:')
+      ) {
+        return;
+      }
+      startNavProgress();
+    });
+    window.addEventListener('pageshow', stopNavProgress);
   };
 
   const initTabs = (rootSelector, onChange) => {
@@ -225,6 +291,11 @@ window.ERP = (() => {
     errorStateHtml,
     openModal,
     closeModal,
+    startNavProgress,
+    stopNavProgress,
+    skeletonTable,
+    skeletonCards,
+    withLoading,
     initTabs,
     debounce,
   };

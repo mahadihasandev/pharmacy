@@ -95,6 +95,7 @@
 
     const loadDirectory = async () => {
         const box = document.getElementById('emp-table-box');
+        box.innerHTML = ERP.skeletonTable(5, 6);
         try {
             const res = await ERP.api('/api/v1/settings/users');
             users = res.data?.users || [];
@@ -168,6 +169,7 @@
 
     document.getElementById('emp-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const btn = document.getElementById('emp-save-btn');
         const id = document.getElementById('em-id').value;
         const pw = document.getElementById('emp-password').value;
         const body = {
@@ -179,16 +181,18 @@
             permissions: selectedPerms,
             ...(pw ? { password: pw } : {}),
         };
-        try {
-            const res = id
-                ? await ERP.api(`/api/v1/settings/users/${id}`, { method: 'PUT', body })
-                : await ERP.api('/api/v1/settings/users', { method: 'POST', body });
-            ERP.toast(res.message);
-            ERP.closeModal('emp-modal');
-            loadDirectory();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = id
+                    ? await ERP.api(`/api/v1/settings/users/${id}`, { method: 'PUT', body })
+                    : await ERP.api('/api/v1/settings/users', { method: 'POST', body });
+                ERP.toast(res.message);
+                ERP.closeModal('emp-modal');
+                loadDirectory();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Saving...');
     });
 
     loadDirectory();

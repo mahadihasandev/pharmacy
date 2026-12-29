@@ -73,43 +73,49 @@ $tabs = $canManageSettings
 
         document.getElementById('comp-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            try {
-                const res = await ERP.api('/api/v1/settings/company', {
-                    method: 'PUT',
-                    body: {
-                        name: document.getElementById('co-name').value,
-                        business_type: document.getElementById('co-type').value,
-                        phone: document.getElementById('co-phone').value,
-                        email: document.getElementById('co-email').value,
-                        currency_symbol: document.getElementById('co-cur').value,
-                        vat_no: document.getElementById('co-vat').value,
-                        address: document.getElementById('co-addr').value,
-                        sale_note: document.getElementById('co-note').value,
-                    },
-                });
-                ERP.toast(res.message);
-            } catch (err) {
-                ERP.toast(ERP.firstError(err), 'error');
-            }
+            const btn = e.submitter || e.target.querySelector('[type="submit"]');
+            await ERP.withLoading(btn, async () => {
+                try {
+                    const res = await ERP.api('/api/v1/settings/company', {
+                        method: 'PUT',
+                        body: {
+                            name: document.getElementById('co-name').value,
+                            business_type: document.getElementById('co-type').value,
+                            phone: document.getElementById('co-phone').value,
+                            email: document.getElementById('co-email').value,
+                            currency_symbol: document.getElementById('co-cur').value,
+                            vat_no: document.getElementById('co-vat').value,
+                            address: document.getElementById('co-addr').value,
+                            sale_note: document.getElementById('co-note').value,
+                        },
+                    });
+                    ERP.toast(res.message);
+                } catch (err) {
+                    ERP.toast(ERP.firstError(err), 'error');
+                }
+            }, 'Saving...');
         });
     }
 
     document.getElementById('pw-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-            const res = await ERP.api('/api/v1/auth/change-password', {
-                method: 'POST',
-                body: {
-                    current_password: document.getElementById('pw-cur').value,
-                    password: document.getElementById('pw-new').value,
-                    password_confirmation: document.getElementById('pw-conf').value,
-                },
-            });
-            ERP.toast(res.message);
-            e.target.reset();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/auth/change-password', {
+                    method: 'POST',
+                    body: {
+                        current_password: document.getElementById('pw-cur').value,
+                        password: document.getElementById('pw-new').value,
+                        password_confirmation: document.getElementById('pw-conf').value,
+                    },
+                });
+                ERP.toast(res.message);
+                e.target.reset();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Updating...');
     });
 })();
 </script>

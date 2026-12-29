@@ -62,6 +62,7 @@
 
     const loadInvoices = async (search = '') => {
         const box = document.getElementById('sales-list-box');
+        box.innerHTML = ERP.skeletonTable(5, 7);
         try {
             const res = await ERP.api(search ? `/api/v1/sales?search=${encodeURIComponent(search)}` : '/api/v1/sales');
             const rows = res.data || [];
@@ -101,6 +102,8 @@
     };
 
     const loadReturnsAndCollections = async () => {
+        document.getElementById('ret-history-box').innerHTML = ERP.skeletonTable(4, 5);
+        document.getElementById('col-history-box').innerHTML = ERP.skeletonTable(4, 5);
         try {
             const [retRes, colRes, custRes, accRes] = await Promise.all([
                 ERP.api('/api/v1/sale-returns'),
@@ -128,51 +131,56 @@
 
     document.getElementById('sales-search').addEventListener('input', ERP.debounce((e) => loadInvoices(e.target.value), 250));
 
-    document.getElementById('ret-lookup-btn').addEventListener('click', async () => {
+    document.getElementById('ret-lookup-btn').addEventListener('click', async (e) => {
         const inv = document.getElementById('ret-invoice-no').value.trim();
         if (!inv) return;
-        try {
-            const res = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
-            activeSale = res.data;
-            document.getElementById('ret-items-box').innerHTML = `
-                <form id="ret-submit-form" style="display:flex;flex-direction:column;gap:0.65rem;">
-                    <div class="erp-table-wrap"><table class="erp-table">
-                        <thead><tr><th>Medicine</th><th class="text-center">Sold (Box/Pcs)</th><th class="text-center">Return Box</th><th class="text-center">Return Pcs</th></tr></thead>
-                        <tbody>${activeSale.items.map((it, idx) => `<tr>
-                            <td>${ERP.esc(it.product_name)}</td>
-                            <td class="text-center">${it.big_qty} / ${it.small_qty}</td>
-                            <td class="text-center"><input type="number" min="0" max="${it.big_qty}" value="0" data-ret-big="${idx}" class="erp-input" style="width:4rem;text-align:center;"></td>
-                            <td class="text-center"><input type="number" min="0" value="0" data-ret-small="${idx}" class="erp-input" style="width:4rem;text-align:center;"></td>
-                        </tr>`).join('')}</tbody>
-                    </table></div>
-                    <div style="display:flex;gap:0.5rem;align-items:center;">
-                        <input id="ret-reason" class="erp-input" placeholder="Return reason (optional)" style="flex:1;">
-                        <button type="submit" class="erp-btn erp-btn-primary">Post Sale Return</button>
-                    </div>
-                </form>`;
-            document.getElementById('ret-submit-form').addEventListener('submit', async (ev) => {
-                ev.preventDefault();
-                const items = activeSale.items.map((it, idx) => ({
-                    product_id: it.product_id,
-                    big_qty: Number(document.querySelector(`[data-ret-big="${idx}"]`).value || 0),
-                    small_qty: Number(document.querySelector(`[data-ret-small="${idx}"]`).value || 0),
-                })).filter(i => i.big_qty > 0 || i.small_qty > 0);
-                try {
-                    const r = await ERP.api('/api/v1/sale-returns', {
-                        method: 'POST',
-                        body: { sale_id: activeSale.id, reason: document.getElementById('ret-reason').value || 'Return', items },
-                    });
-                    ERP.toast(r.message);
-                    document.getElementById('ret-items-box').innerHTML = '';
-                    loadReturnsAndCollections();
-                    loadInvoices();
-                } catch (err) {
-                    ERP.toast(ERP.firstError(err), 'error');
-                }
-            });
-        } catch (err) {
-            ERP.toast(ERP.firstError(err, 'Invoice not found.'), 'error');
-        }
+        await ERP.withLoading(e.currentTarget, async () => {
+            try {
+                const res = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
+                activeSale = res.data;
+                document.getElementById('ret-items-box').innerHTML = `
+                    <form id="ret-submit-form" style="display:flex;flex-direction:column;gap:0.65rem;">
+                        <div class="erp-table-wrap"><table class="erp-table">
+                            <thead><tr><th>Medicine</th><th class="text-center">Sold (Box/Pcs)</th><th class="text-center">Return Box</th><th class="text-center">Return Pcs</th></tr></thead>
+                            <tbody>${activeSale.items.map((it, idx) => `<tr>
+                                <td>${ERP.esc(it.product_name)}</td>
+                                <td class="text-center">${it.big_qty} / ${it.small_qty}</td>
+                                <td class="text-center"><input type="number" min="0" max="${it.big_qty}" value="0" data-ret-big="${idx}" class="erp-input" style="width:4rem;text-align:center;"></td>
+                                <td class="text-center"><input type="number" min="0" value="0" data-ret-small="${idx}" class="erp-input" style="width:4rem;text-align:center;"></td>
+                            </tr>`).join('')}</tbody>
+                        </table></div>
+                        <div style="display:flex;gap:0.5rem;align-items:center;">
+                            <input id="ret-reason" class="erp-input" placeholder="Return reason (optional)" style="flex:1;">
+                            <button type="submit" class="erp-btn erp-btn-primary">Post Sale Return</button>
+                        </div>
+                    </form>`;
+                document.getElementById('ret-submit-form').addEventListener('submit', async (ev) => {
+                    ev.preventDefault();
+                    const btn = ev.submitter || ev.target.querySelector('[type="submit"]');
+                    const items = activeSale.items.map((it, idx) => ({
+                        product_id: it.product_id,
+                        big_qty: Number(document.querySelector(`[data-ret-big="${idx}"]`).value || 0),
+                        small_qty: Number(document.querySelector(`[data-ret-small="${idx}"]`).value || 0),
+                    })).filter(i => i.big_qty > 0 || i.small_qty > 0);
+                    await ERP.withLoading(btn, async () => {
+                        try {
+                            const r = await ERP.api('/api/v1/sale-returns', {
+                                method: 'POST',
+                                body: { sale_id: activeSale.id, reason: document.getElementById('ret-reason').value || 'Return', items },
+                            });
+                            ERP.toast(r.message);
+                            document.getElementById('ret-items-box').innerHTML = '';
+                            loadReturnsAndCollections();
+                            loadInvoices();
+                        } catch (err) {
+                            ERP.toast(ERP.firstError(err), 'error');
+                        }
+                    }, 'Posting...');
+                });
+            } catch (err) {
+                ERP.toast(ERP.firstError(err, 'Invoice not found.'), 'error');
+            }
+        }, 'Looking up...');
     });
 
     document.getElementById('collection-form').addEventListener('submit', async (e) => {

@@ -69,6 +69,7 @@
 
     const loadProducts = async (search = '') => {
         const box = document.getElementById('prod-table-box');
+        box.innerHTML = ERP.skeletonTable(6, 8);
         try {
             const res = await ERP.api(`/api/v1/products?per_page=50${search ? `&search=${encodeURIComponent(search)}` : ''}`);
             products = res.data || [];
@@ -166,6 +167,7 @@
 
     document.getElementById('prod-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
         const id = document.getElementById('pm-id').value;
         const body = {
             name: document.getElementById('pm-name').value,
@@ -182,16 +184,18 @@
             alert_quantity: Number(document.getElementById('pm-alert').value),
             is_pinned_pos: document.getElementById('pm-pin').checked,
         };
-        try {
-            const res = id
-                ? await ERP.api(`/api/v1/products/${id}`, { method: 'PUT', body })
-                : await ERP.api('/api/v1/products', { method: 'POST', body });
-            ERP.toast(res.message);
-            ERP.closeModal('prod-modal');
-            loadProducts();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = id
+                    ? await ERP.api(`/api/v1/products/${id}`, { method: 'PUT', body })
+                    : await ERP.api('/api/v1/products', { method: 'POST', body });
+                ERP.toast(res.message);
+                ERP.closeModal('prod-modal');
+                loadProducts();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Saving...');
     });
 
     document.querySelectorAll('[data-dict-form]').forEach(form => {

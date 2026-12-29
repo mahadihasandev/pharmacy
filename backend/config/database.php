@@ -97,9 +97,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
-            'options' => extension_loaded('pdo_pgsql') && env('DB_PGSQL_EMULATE_PREPARES', false) ? [
-                PDO::ATTR_EMULATE_PREPARES => true,
-            ] : [],
+            'options' => extension_loaded('pdo_pgsql') ? array_filter([
+                PDO::ATTR_PERSISTENT => filter_var(env('DB_PERSISTENT', false), FILTER_VALIDATE_BOOLEAN) ? true : null,
+                PDO::ATTR_EMULATE_PREPARES => filter_var(env('DB_PGSQL_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN) ? true : null,
+            ]) : [],
         ],
 
         'sqlsrv' => [

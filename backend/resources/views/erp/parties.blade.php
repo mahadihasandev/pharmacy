@@ -59,6 +59,9 @@
     });
 
     const loadAll = async () => {
+        document.getElementById('parties-cust-box').innerHTML = ERP.skeletonTable(5, 5);
+        document.getElementById('parties-sup-box').innerHTML = ERP.skeletonTable(4, 5);
+        document.getElementById('sp-history-box').innerHTML = ERP.skeletonTable(4, 5);
         try {
             const [cRes, sRes, spRes, aRes] = await Promise.all([
                 ERP.api('/api/v1/parties?type=customer'),
@@ -92,23 +95,26 @@
 
     document.getElementById('party-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-            const res = await ERP.api('/api/v1/parties', {
-                method: 'POST',
-                body: {
-                    type: activeTab,
-                    name: document.getElementById('pt-name').value,
-                    mobile: document.getElementById('pt-mobile').value || undefined,
-                    address: document.getElementById('pt-address').value || undefined,
-                },
-            });
-            ERP.toast(res.message);
-            ERP.closeModal('party-modal');
-            e.target.reset();
-            loadAll();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/parties', {
+                    method: 'POST',
+                    body: {
+                        type: activeTab,
+                        name: document.getElementById('pt-name').value,
+                        mobile: document.getElementById('pt-mobile').value || undefined,
+                        address: document.getElementById('pt-address').value || undefined,
+                    },
+                });
+                ERP.toast(res.message);
+                ERP.closeModal('party-modal');
+                e.target.reset();
+                loadAll();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Saving...');
     });
 
     document.getElementById('sup-pay-form').addEventListener('submit', async (e) => {
