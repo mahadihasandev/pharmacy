@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+final class AuthService
+{
+    /**
+     * @param  array{email: string, password: string}  $credentials
+     */
+    public function verifyCredentials(array $credentials): User
+    {
+        $user = User::query()
+            ->where('email', mb_strtolower(trim($credentials['email'])))
+            ->first();
+
+        if (! $user || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @param  array{name: string, email: string, password: string}  $data
+     */
+    public function registerUser(array $data): User
+    {
+        return User::query()->create([
+            'name' => trim($data['name']),
+            'email' => mb_strtolower(trim($data['email'])),
+            'password' => $data['password'],
+            'role' => UserRole::Pharmacist,
+            'designation' => 'Staff Pharmacist',
+            'permissions' => ['dashboard.view', 'pos.access', 'sales.manage', 'products.manage'],
+            'is_active' => true,
+        ]);
+    }
+
+    public function changePassword(User $user, string $currentPassword, string $newPassword): void
+    {
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['Current password does not match.'],
+            ]);
+        }
+
+        $user->update(['password' => $newPassword]);
+    }
+}

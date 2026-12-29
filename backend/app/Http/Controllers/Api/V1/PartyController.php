@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Requests\Party\PartyPaymentRequest;
+use App\Http\Requests\Party\PartyRequest;
+use App\Http\Resources\PartyResource;
+use App\Models\Party;
+use App\Models\PartyPayment;
+use App\Services\PartyService;
+use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class PartyController
+{
+    use ApiResponse;
+
+    public function __construct(private readonly PartyService $partyService) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $parties = $this->partyService->list(
+            $request->query('type') ? (string) $request->query('type') : null,
+            $request->query('search') ? (string) $request->query('search') : null,
+        );
+
+        return $this->success(PartyResource::collection($parties));
+    }
+
+    public function store(PartyRequest $request): JsonResponse
+    {
+        $party = $this->partyService->create($request->validated());
+
+        return $this->created(new PartyResource($party), 'Party created and linked to Chart of Accounts.');
+    }
+
+    public function update(PartyRequest $request, Party $party): JsonResponse
+    {
+        $party->update($request->validated());
+
+        return $this->success(new PartyResource($party->fresh('account:id,code,name')), 'Party updated.');
+    }
+
+    public function paymentsIndex(Request $request): JsonResponse
+    {
+        $direction = (string) $request->query('direction', 'collection');
+        $payments = PartyPayment::query()
+            ->with(['party:id,name,mobile', 'paymentAccount:id,name'])
+            ->where('direction', $direction)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn (PartyPayment $p): array => [
+                'id' => $p->id,
+                'invoice_no' => $p->invoice_no,
+                'date' => $p->date->toDateString(),
+                'party_id' => $p->party_id,
+                'party_name' => $p->party->name,
+                'payment_account' => $p->paymentAccount->name,
+                'amount' => (float) $p->amount,
+                'remarks' => $p->remarks,
+            ]);
+
+        return $this->success($payments);
+    }
+
+    public function recordPayment(PartyPaymentRequest $request, string $direction): JsonResponse
+    {
+        if (! in_array($direction, ['collection', 'supplier_payment'], true)) {
+            abort(404);
+        }
+
+        $payment = $this->partyService->recordPayment($direction, [
+            ...$request->validated(),
+            'created_by' => $request->user()?->id,
+        ]);
+
+        return $this->created([
+            'id' => $payment->id,
+            'invoice_no' => $payment->invoice_no,
+            'date' => $payment->date->toDateString(),
+            'party_name' => $payment->party->name,
+            'payment_account' => $payment->paymentAccount->name,
+            'amount' => (float) $payment->amount,
+        ], $direction === 'collection' ? 'Customer due collected.' : 'Supplier payment recorded.');
+    }
+}
