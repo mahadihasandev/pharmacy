@@ -1,6 +1,7 @@
 :root {
   --font-poppins: 'Poppins', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-nunito: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --in-oklab: ;
   --bg-app: #f8fafc;
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
@@ -409,7 +410,7 @@ html.dark .erp-header {
 
 /* Mobile drawer */
 .erp-mobile-only {
-  display: none;
+  display: none !important;
 }
 
 .erp-desktop-only {
@@ -421,7 +422,7 @@ html.dark .erp-header {
     display: none;
   }
   .erp-mobile-only {
-    display: inline-flex;
+    display: inline-flex !important;
   }
   .erp-desktop-only {
     display: none !important;
@@ -1174,19 +1175,156 @@ html.dark .erp-error {
 }
 
 /* Auth */
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
 .erp-auth-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: max(1rem, env(safe-area-inset-top, 0px)) 1rem max(1rem, env(safe-area-inset-bottom, 0px));
-  background: var(--bg-app);
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(circle at 12% 14% var(--in-oklab), rgba(37, 99, 235, 0.085), transparent 44%),
+    radial-gradient(circle at 88% 86% var(--in-oklab), rgba(14, 165, 233, 0.075), transparent 46%),
+    radial-gradient(circle at 86% 16% var(--in-oklab), rgba(16, 185, 129, 0.05), transparent 36%),
+    radial-gradient(circle, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+}
+
+html.dark .erp-auth-shell {
+  background-image:
+    radial-gradient(circle at 12% 14% var(--in-oklab), rgba(59, 130, 246, 0.14), transparent 46%),
+    radial-gradient(circle at 88% 86% var(--in-oklab), rgba(14, 165, 233, 0.11), transparent 48%),
+    radial-gradient(circle at 86% 16% var(--in-oklab), rgba(16, 185, 129, 0.08), transparent 38%),
+    radial-gradient(circle, rgba(148, 163, 184, 0.085) 1px, transparent 1px);
+}
+
+.erp-auth-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: #1d4ed8;
+}
+
+html.dark .erp-auth-bg {
+  color: #60a5fa;
+}
+
+.erp-auth-motif {
+  position: absolute;
+  opacity: 0.075;
+  height: auto;
+}
+
+html.dark .erp-auth-motif {
+  opacity: 0.11;
+}
+
+.erp-auth-motif--tl {
+  top: clamp(0.75rem, 3vh, 2.5rem);
+  left: clamp(0.75rem, 3vw, 3rem);
+  width: clamp(11rem, 20vw, 17.5rem);
+}
+
+.erp-auth-motif--tr {
+  top: clamp(0.75rem, 3.5vh, 2.75rem);
+  right: clamp(0.75rem, 3vw, 3rem);
+  width: clamp(11rem, 20vw, 17.5rem);
+}
+
+.erp-auth-motif--bl {
+  bottom: clamp(0.75rem, 3vh, 2.5rem);
+  left: clamp(0.75rem, 3vw, 3rem);
+  width: clamp(10.5rem, 19vw, 16.5rem);
+}
+
+.erp-auth-motif--br {
+  bottom: clamp(0.75rem, 3vh, 2.5rem);
+  right: clamp(0.75rem, 3vw, 3rem);
+  width: clamp(11rem, 20vw, 17.5rem);
+}
+
+.erp-auth-motif--ml {
+  top: 50%;
+  left: clamp(2rem, 8vw, 7.5rem);
+  width: 6.5rem;
+  transform: translateY(-50%);
+  opacity: 0.06;
+}
+
+.erp-auth-motif--mr {
+  top: 50%;
+  right: clamp(2rem, 8vw, 7.5rem);
+  width: 6.5rem;
+  transform: translateY(-50%);
+  opacity: 0.06;
+}
+
+html.dark .erp-auth-motif--ml,
+html.dark .erp-auth-motif--mr {
+  opacity: 0.085;
 }
 
 .erp-auth-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 24rem;
+}
+
+.erp-auth-card .erp-card {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -8px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .erp-auth-card .erp-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 16px 36px -8px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 960px) {
+  .erp-auth-motif--ml,
+  .erp-auth-motif--mr {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .erp-auth-motif {
+    opacity: 0.055;
+  }
+  html.dark .erp-auth-motif {
+    opacity: 0.08;
+  }
+  .erp-auth-motif--tr,
+  .erp-auth-motif--bl {
+    display: none;
+  }
+  .erp-auth-motif--tl {
+    top: -1rem;
+    left: -1.25rem;
+    width: 11.5rem;
+  }
+  .erp-auth-motif--br {
+    bottom: -1rem;
+    right: -1.25rem;
+    width: 11.5rem;
+  }
 }
 
 .erp-segmented {
