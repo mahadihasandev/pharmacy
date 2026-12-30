@@ -35,12 +35,12 @@
             </table>
         </div>
 
-        <div class="grid-2" style="padding:0.75rem;border-radius:0.75rem;background:var(--bg-subtle);border:1px solid var(--border-color);margin-bottom:0.75rem;font-size:0.76rem;">
+        <div class="grid-2 font-small" style="padding:0.75rem;border-radius:0.75rem;background:var(--bg-subtle);border:1px solid var(--border-color);margin-bottom:0.75rem;font-size:0.76rem;">
             <div style="display:flex;flex-direction:column;gap:0.35rem;">
                 <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted);">Subtotal (<span id="pos-line-count">0</span> lines)</span><strong class="tabular-nums" id="pos-subtotal">৳ 0.00</strong></div>
                 <div style="display:flex;justify-content:space-between;color:#e11d48;"><span>Discounts</span><span class="tabular-nums" id="pos-discounts">- ৳ 0.00</span></div>
-                <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border-color);padding-top:0.35rem;font-weight:700;font-size:0.9rem;color:var(--accent);"><span>Payable</span><span class="tabular-nums" id="pos-payable">৳ 0.00</span></div>
-                <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-muted);"><span>Est. Margin</span><span class="tabular-nums" id="pos-margin">৳ 0.00</span></div>
+                <div class="font-display" style="display:flex;justify-content:space-between;border-top:1px solid var(--border-color);padding-top:0.35rem;font-weight:700;font-size:0.9rem;color:var(--accent);"><span>Payable</span><span class="tabular-nums" id="pos-payable">৳ 0.00</span></div>
+                <div class="font-small" style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--text-muted);"><span>Est. Margin</span><span class="tabular-nums" id="pos-margin">৳ 0.00</span></div>
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;margin-top:0.2rem;">
                     <input type="checkbox" id="pos-no-disc-print"> Print without discount
                 </label>
@@ -66,7 +66,7 @@
                     <select id="pos-pay-acc" aria-label="Payment account" class="erp-select"></select>
                     <input id="pos-received" type="number" min="0" step="0.01" aria-label="Received amount" value="0" class="erp-input">
                 </div>
-                <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
+                <div class="font-small" style="display:flex;justify-content:space-between;font-size:0.72rem;">
                     <span style="color:#e11d48;">Due: <strong id="pos-due" class="tabular-nums">৳ 0.00</strong></span>
                     <span style="color:#047857;">Change: <strong id="pos-change" class="tabular-nums">৳ 0.00</strong></span>
                 </div>
@@ -238,12 +238,12 @@
                         ${p.is_pinned_pos ? '<span class="erp-badge tone-info">Pinned</span>' : ''}
                     </div>
                     <p style="margin:0.3rem 0 0.1rem;font-size:0.76rem;font-weight:700;color:var(--text-main);">${ERP.esc(p.name)}</p>
-                    <p style="margin:0;font-size:0.68rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.supplier?.name || '')}</p>
+                    <p class="font-small" style="margin:0;font-size:0.68rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.supplier?.name || '')}</p>
                 </div>
                 <div style="margin-top:0.5rem;">
                     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:0.3rem;">
                         <strong class="tabular-nums" style="color:var(--accent);font-size:0.78rem;">${ERP.money(p.mrp)}</strong>
-                        <span style="font-size:0.68rem;color:var(--text-muted);">/${ERP.esc(p.big_unit?.name || 'Box')}</span>
+                        <span class="font-small" style="font-size:0.68rem;color:var(--text-muted);">/${ERP.esc(p.big_unit?.name || 'Box')}</span>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:0.25rem;">
                         <span class="erp-badge ${inStock ? 'tone-success' : 'tone-danger'}">${p.big_stock_whole} ${ERP.esc(p.big_unit?.name || 'Box')}</span>
@@ -331,7 +331,7 @@
             const bigEquiv = (item.big_qty * item.pack_conversion + item.small_qty) / item.pack_conversion;
             const sub = Math.max(0, Number((bigEquiv * item.unit_mrp - item.line_discount).toFixed(2)));
             return `<tr>
-                <td><strong>${ERP.esc(item.name)}</strong><br><span style="font-size:0.68rem;color:var(--text-muted);">MRP ${ERP.money(item.unit_mrp)} · 1x${item.pack_conversion}</span></td>
+                <td><strong>${ERP.esc(item.name)}</strong><br><span class="font-small" style="font-size:0.68rem;color:var(--text-muted);">MRP ${ERP.money(item.unit_mrp)} · 1x${item.pack_conversion}</span></td>
                 <td class="text-center"><input type="number" min="0" aria-label="Big qty for ${ERP.esc(item.name)}" value="${item.big_qty}" data-cart-idx="${idx}" data-field="big_qty" class="erp-input" style="width:3.4rem;text-align:center;padding:0.25rem;"></td>
                 <td class="text-center"><input type="number" min="0" aria-label="Small qty for ${ERP.esc(item.name)}" value="${item.small_qty}" data-cart-idx="${idx}" data-field="small_qty" class="erp-input" style="width:3.4rem;text-align:center;padding:0.25rem;"></td>
                 <td class="text-right"><input type="number" min="0" step="0.01" aria-label="Discount for ${ERP.esc(item.name)}" value="${item.line_discount}" data-cart-idx="${idx}" data-field="line_discount" class="erp-input" style="width:4rem;text-align:right;padding:0.25rem;"></td>
@@ -497,7 +497,7 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:0.55rem;border:1px solid var(--border-color);border-radius:0.65rem;margin-bottom:0.5rem;">
                     <div>
                         <strong>${ERP.esc(h.reference)}</strong>
-                        <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">${ERP.esc(h.customer?.name || 'Walk-in')} · ${(h.cart_payload || []).length} lines</p>
+                        <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">${ERP.esc(h.customer?.name || 'Walk-in')} · ${(h.cart_payload || []).length} lines</p>
                     </div>
                     <button type="button" class="erp-btn erp-btn-primary erp-btn-xs" data-resume-hold="${h.id}">Resume</button>
                 </div>`).join('');

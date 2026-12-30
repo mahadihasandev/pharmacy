@@ -40,7 +40,7 @@
                 <div class="erp-field-group"><label class="erp-label">Discount Value</label><input id="pur-disc-val" type="number" min="0" step="0.01" value="0" class="erp-input"></div>
                 <div class="erp-field-group"><label class="erp-label">Paid Amount</label><input id="pur-paid" type="number" min="0" step="0.01" value="0" class="erp-input"></div>
                 <div style="display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;">
-                    <span style="font-size:0.75rem;color:var(--text-muted);">Grand Total: <strong id="pur-grand" class="tabular-nums">৳ 0.00</strong></span>
+                    <span class="font-small" style="font-size:0.75rem;color:var(--text-muted);">Grand Total: <strong id="pur-grand" class="tabular-nums">৳ 0.00</strong></span>
                     <button type="submit" class="erp-btn erp-btn-primary" style="margin-top:0.35rem;">Post Purchase</button>
                 </div>
             </div>

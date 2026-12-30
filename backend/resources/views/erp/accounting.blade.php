@@ -32,7 +32,7 @@
             <div class="erp-field-group"><label class="erp-label">Narration *</label><input id="v-narration" class="erp-input" required placeholder="Voucher description..."></div>
             <div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Account</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th></th></tr></thead><tbody id="v-lines-body"></tbody></table></div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span id="v-balance-status" style="font-size:0.76rem;font-weight:600;">DR ৳ 0.00 / CR ৳ 0.00</span>
+                <span id="v-balance-status" class="font-small" style="font-size:0.76rem;font-weight:600;">DR ৳ 0.00 / CR ৳ 0.00</span>
                 <button type="submit" id="v-submit-btn" class="erp-btn erp-btn-primary">Post Voucher</button>
             </div>
         </form>
@@ -104,7 +104,7 @@
         document.getElementById('acc-coa-box').innerHTML = `<div class="grid-2">${(coaData || []).map(g => `
             <div class="erp-card">
                 <div class="erp-card-head"><h3 class="erp-card-title">${ERP.esc(g.name)}</h3><span class="erp-badge tone-info">${ERP.esc(g.balance_type)}</span></div>
-                <div class="erp-card-body">${g.controls.map(c => `<p style="margin:0.4rem 0 0.2rem;font-size:0.75rem;font-weight:700;">${ERP.esc(c.name)}</p>${c.subsidiaries.map(s => `<ul style="margin:0 0 0.35rem 1rem;padding:0;font-size:0.74rem;">${s.accounts.map(a => `<li><span style="font-family:monospace;">${ERP.esc(a.code)}</span> ${ERP.esc(a.name)} — <strong>${ERP.money(a.balance)}</strong></li>`).join('')}</ul>`).join('')}`).join('')}</div>
+                <div class="erp-card-body">${g.controls.map(c => `<p class="font-small" style="margin:0.4rem 0 0.2rem;font-size:0.75rem;font-weight:700;">${ERP.esc(c.name)}</p>${c.subsidiaries.map(s => `<ul class="font-small" style="margin:0 0 0.35rem 1rem;padding:0;font-size:0.74rem;">${s.accounts.map(a => `<li><span style="font-family:monospace;">${ERP.esc(a.code)}</span> ${ERP.esc(a.name)} — <strong>${ERP.money(a.balance)}</strong></li>`).join('')}</ul>`).join('')}`).join('')}</div>
             </div>`).join('')}</div>`;
     };
 

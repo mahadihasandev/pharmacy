@@ -7,8 +7,8 @@
     <title>Sign In | Infinite Pharma ERP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet"></noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
     <script>
         if (localStorage.getItem('erp-theme') === 'dark') {
             document.documentElement.classList.add('dark');
@@ -34,7 +34,7 @@
                 </div>
                 <div>
                     <h1 style="margin:0;font-size:1rem;font-weight:700;">Infinite Pharma</h1>
-                    <p style="margin:0;font-size:0.75rem;color:var(--text-muted);">Pharmacy Inventory, POS &amp; Double-Entry Accounting</p>
+                    <p class="font-small" style="margin:0;font-size:0.75rem;color:var(--text-muted);">Pharmacy Inventory, POS &amp; Double-Entry Accounting</p>
                 </div>
             </div>
 
@@ -73,7 +73,7 @@
 
             <div id="auth-demo-box" style="margin-top:1rem;padding:0.65rem;border-radius:0.65rem;background:var(--bg-subtle);border:1px solid var(--border-color);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                    <span style="font-size:0.75rem;font-weight:700;">Demo Admin</span>
+                    <span class="font-small" style="font-size:0.75rem;font-weight:700;">Demo Admin</span>
                     <button type="button" id="auth-fill-demo" class="erp-btn erp-btn-outline erp-btn-xs">Fill credentials</button>
                 </div>
                 <p style="margin:0.25rem 0 0;font-family:monospace;font-size:0.72rem;color:var(--text-muted);">

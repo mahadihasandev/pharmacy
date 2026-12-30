@@ -68,41 +68,41 @@ $offset = 0.0;
 {{-- Row 1: 4 Clean KPI Cards (Sparklines replaced by clean indicators) --}}
 <section aria-label="Today KPIs" class="grid-kpi">
     <a href="/sales" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #2563eb;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
+        <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Daily Sales</span>
             <x-ui.badge tone="info">Today</x-ui.badge>
         </div>
         <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['sale_net']) }}</p>
-        <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['today']['invoices_count'] }} invoices today</p>
+        <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['today']['invoices_count'] }} invoices today</p>
     </a>
 
     <a href="/reports" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #10b981;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
+        <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Profit Made</span>
             <x-ui.badge :tone="$overview['today']['sale_profit'] >= 0 ? 'success' : 'danger'">
                 {{ $overview['today']['sale_profit'] >= 0 ? 'Rise' : 'Loss' }}
             </x-ui.badge>
         </div>
         <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['sale_profit']) }}</p>
-        <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">Discounts {{ $fmt($overview['today']['sale_discount']) }}</p>
+        <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">Discounts {{ $fmt($overview['today']['sale_discount']) }}</p>
     </a>
 
     <a href="/accounting" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #f59e0b;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
+        <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Month Expense</span>
             <x-ui.badge tone="warning">Posted</x-ui.badge>
         </div>
         <p class="font-display tabular-nums erp-kpi-value">{{ $fmt($overview['today']['month_expense']) }}</p>
-        <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">Purchases {{ $fmt($overview['monthly']['purchase']) }}</p>
+        <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">Purchases {{ $fmt($overview['monthly']['purchase']) }}</p>
     </a>
 
     <a href="/inventory" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #3b82f6;">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
+        <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Items In Stock</span>
             <x-ui.badge tone="info">{{ $overview['alerts']['low_stock_count'] }} low</x-ui.badge>
         </div>
         <p class="font-display tabular-nums erp-kpi-value">{{ $overview['monthly']['total_products'] }} items</p>
-        <p style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['alerts']['expiring_soon_count'] }} expiring soon</p>
+        <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['alerts']['expiring_soon_count'] }} expiring soon</p>
     </a>
 </section>
 
@@ -111,7 +111,7 @@ $offset = 0.0;
     {{-- Bar Chart: 7-Day Cashflow --}}
     <x-ui.card class="col-5" title="7-Day Cashflow (Bar Chart)" subtitle="Daily Debit vs Credit ledger volume">
         <x-slot:action>
-            <div style="display:flex;gap:0.75rem;font-size:0.7rem;color:var(--text-muted);">
+            <div class="font-small" style="display:flex;gap:0.75rem;font-size:0.7rem;color:var(--text-muted);">
                 <span style="display:inline-flex;align-items:center;gap:0.3rem;"><span style="width:8px;height:8px;border-radius:2px;background:#2563eb;display:inline-block;"></span>Debit</span>
                 <span style="display:inline-flex;align-items:center;gap:0.3rem;"><span style="width:8px;height:8px;border-radius:2px;background:#38bdf8;display:inline-block;"></span>Credit</span>
             </div>
@@ -185,11 +185,11 @@ $offset = 0.0;
                 @endforeach
             </svg>
             <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
-                <span style="font-size:0.65rem;color:var(--text-muted);">Month Sale</span>
+                <span class="font-small" style="font-size:0.65rem;color:var(--text-muted);">Month Sale</span>
                 <span class="font-display tabular-nums" style="font-size:0.78rem;font-weight:700;">{{ $fmt($overview['monthly']['sale_net']) }}</span>
             </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.73rem;">
+        <div class="font-small" style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.73rem;">
             @foreach($segments as $seg)
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="display:inline-flex;align-items:center;gap:0.4rem;color:var(--text-body);">
@@ -207,7 +207,7 @@ $offset = 0.0;
 <section class="grid-charts">
     <x-ui.card class="col-6" title="Expiry List" bodyClass="">
         <x-slot:action>
-            <a href="/inventory" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
+            <a href="/inventory" class="font-small" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
                 Open <x-ui.icon name="external" :size="13" />
             </a>
         </x-slot:action>
@@ -235,7 +235,7 @@ $offset = 0.0;
 
     <x-ui.card class="col-6" title="Low Stock Alert" bodyClass="">
         <x-slot:action>
-            <a href="/reports" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
+            <a href="/reports" class="font-small" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
                 Open <x-ui.icon name="external" :size="13" />
             </a>
         </x-slot:action>
@@ -265,7 +265,7 @@ $offset = 0.0;
 {{-- Row 4: Recent Transactions --}}
 <x-ui.card title="Recent Transactions">
     <x-slot:action>
-        <a href="/sales" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
+        <a href="/sales" class="font-small" style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:600;color:var(--accent);">
             View All <x-ui.icon name="external" :size="13" />
         </a>
     </x-slot:action>

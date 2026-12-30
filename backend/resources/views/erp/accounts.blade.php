@@ -37,7 +37,7 @@
             </div>
             <div class="erp-field-group"><label for="emp-designation" class="erp-label">Designation *</label><select id="emp-designation" class="erp-select"></select></div>
             <div style="display:flex;align-items:flex-end;padding-bottom:0.3rem;">
-                <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.76rem;cursor:pointer;">
+                <label class="font-small" style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.76rem;cursor:pointer;">
                     <input type="checkbox" id="emp-active" checked> Account Active (allow sign in)
                 </label>
             </div>
@@ -45,7 +45,7 @@
 
         <div style="border:1px solid var(--border-color);border-radius:0.75rem;padding:0.75rem;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.55rem;">
-                <strong style="font-size:0.76rem;">Module Permissions</strong>
+                <strong class="font-small" style="font-size:0.76rem;">Module Permissions</strong>
                 <div style="display:flex;gap:0.35rem;">
                     <button type="button" id="perm-select-all" class="erp-btn erp-btn-secondary erp-btn-xs">Select All</button>
                     <button type="button" id="perm-clear-all" class="erp-btn erp-btn-ghost erp-btn-xs">Clear</button>
@@ -79,9 +79,9 @@
         const role = document.getElementById('emp-role').value;
         document.getElementById('emp-perms-grid').innerHTML = catalog.map(p => {
             const checked = role === 'admin' || selectedPerms.includes(p.key);
-            return `<label style="display:flex;align-items:flex-start;gap:0.45rem;border:1px solid ${checked ? 'rgba(37,99,235,0.35)' : 'var(--border-color)'};background:${checked ? 'var(--bg-soft-blue)' : 'transparent'};border-radius:0.55rem;padding:0.45rem;font-size:0.74rem;cursor:${role === 'admin' ? 'default' : 'pointer'};">
+            return `<label class="font-small" style="display:flex;align-items:flex-start;gap:0.45rem;border:1px solid ${checked ? 'rgba(37,99,235,0.35)' : 'var(--border-color)'};background:${checked ? 'var(--bg-soft-blue)' : 'transparent'};border-radius:0.55rem;padding:0.45rem;font-size:0.74rem;cursor:${role === 'admin' ? 'default' : 'pointer'};">
                 <input type="checkbox" data-perm-key="${ERP.esc(p.key)}" ${checked ? 'checked' : ''} ${role === 'admin' ? 'disabled' : ''} style="margin-top:0.15rem;">
-                <div><strong>${ERP.esc(p.label)}</strong> <span style="font-size:0.65rem;color:var(--text-muted);">(${ERP.esc(p.group)})</span><br><span style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.description)}</span></div>
+                <div><strong>${ERP.esc(p.label)}</strong> <span class="font-small" style="font-size:0.65rem;color:var(--text-muted);">(${ERP.esc(p.group)})</span><br><span class="font-small" style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.description)}</span></div>
             </label>`;
         }).join('');
 
@@ -104,7 +104,7 @@
         box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
             <thead><tr><th>Employee</th><th>Designation</th><th>Role</th><th>Module Permissions</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
             <tbody>${users.map(u => `<tr>
-                <td><strong>${ERP.esc(u.name)}</strong><br><span style="font-size:0.72rem;color:var(--text-muted);">${ERP.esc(u.email)}</span></td>
+                <td><strong>${ERP.esc(u.name)}</strong><br><span class="font-small" style="font-size:0.72rem;color:var(--text-muted);">${ERP.esc(u.email)}</span></td>
                 <td>${ERP.esc(u.designation)}</td>
                 <td><span class="erp-badge ${u.role === 'admin' ? 'tone-accent' : 'tone-info'}">${ERP.esc(u.role)}</span></td>
                 <td>${u.role === 'admin' ? '<span class="erp-badge tone-success">Full Access (All Modules)</span>' : (u.permissions || []).slice(0, 3).map(k => `<span class="erp-badge tone-neutral">${ERP.esc(catalog.find(c => c.key === k)?.label || k)}</span>`).join(' ') + ((u.permissions || []).length > 3 ? ` <span class="erp-badge tone-info">+${u.permissions.length - 3} more</span>` : '')}</td>

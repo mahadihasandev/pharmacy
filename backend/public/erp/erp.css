@@ -1,4 +1,6 @@
 :root {
+  --font-poppins: 'Poppins', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-nunito: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --bg-app: #f8fafc;
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
@@ -46,7 +48,8 @@ html {
   font-size: 16px;
   scrollbar-gutter: stable;
   scroll-padding-top: 4.25rem;
-  font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-poppins);
+  font-size-adjust: from-font;
 }
 
 body {
@@ -55,6 +58,7 @@ body {
   min-height: 100dvh;
   background: var(--bg-app);
   color: var(--text-main);
+  font-family: var(--font-poppins);
   font-size: 0.875rem;
   line-height: 1.45;
   overflow-wrap: break-word;
@@ -65,9 +69,54 @@ h1,
 h2,
 h3,
 h4,
+h5,
+h6,
+.font-display,
+.erp-page-title,
+.erp-card-title,
+.erp-brand-title,
+.erp-kpi-value,
+.erp-nav-link,
+.erp-table,
+.erp-toast {
+  font-family: var(--font-poppins);
+  font-size-adjust: from-font;
+}
+
+h1,
+h2,
+h3,
+h4,
 .font-display {
-  font-family: 'Poppins', 'Nunito', ui-sans-serif, system-ui, sans-serif;
   text-wrap: balance;
+}
+
+small,
+.font-small,
+.erp-brand-sub,
+.erp-nav-section,
+.erp-avatar,
+.erp-quick-pill,
+.erp-footer,
+.erp-card-sub,
+.erp-page-sub,
+.erp-badge,
+.erp-label,
+.erp-field-error,
+.erp-table th,
+.erp-banner,
+.chart-tooltip,
+.erp-chart-svg text,
+.erp-user-card p,
+.erp-modal-head p {
+  font-family: var(--font-nunito);
+  font-size-adjust: from-font;
+}
+
+@supports not (font-size-adjust: from-font) {
+  body {
+    line-height: 1.5;
+  }
 }
 
 p,
@@ -487,7 +536,8 @@ html.dark .erp-page-icon {
   gap: 0.4rem;
   border-radius: 0.5rem;
   border: 1px solid transparent;
-  font-family: inherit;
+  font-family: var(--font-nunito);
+  font-size-adjust: from-font;
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.45rem 0.8rem;
@@ -646,7 +696,8 @@ html.dark .tone-danger {
   background: var(--bg-surface);
   color: var(--text-main);
   padding: 0.45rem 0.65rem;
-  font-family: inherit;
+  font-family: var(--font-poppins);
+  font-size-adjust: from-font;
   font-size: 0.78rem;
   outline: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
@@ -691,7 +742,8 @@ html.dark .tone-danger {
   border: none;
   border-bottom: 2px solid transparent;
   padding: 0.45rem 0.15rem 0.65rem;
-  font-family: inherit;
+  font-family: var(--font-poppins);
+  font-size-adjust: from-font;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-muted);
@@ -1109,6 +1161,7 @@ html.dark .erp-error {
   border: 1px solid var(--border-color);
   background: var(--bg-surface);
   padding: 0.65rem;
+  font-family: var(--font-poppins);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
@@ -1152,6 +1205,8 @@ html.dark .erp-error {
   color: var(--text-muted);
   border-radius: 0.42rem;
   padding: 0.42rem;
+  font-family: var(--font-poppins);
+  font-size-adjust: from-font;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
