@@ -38,11 +38,11 @@ $areaPath = $smoothLinePath !== ''
     ? $smoothLinePath . ' L ' . end($lineCoords)['x'] . ',152 L ' . $lineCoords[0]['x'] . ',152 Z'
     : '';
 
-// 3. Donut chart segments
+// 3. Donut chart segments (Fieldnote obsidian, periwinkle, coral-slate palette)
 $segments = [
-    ['label' => 'Month Sale', 'value' => (float) $overview['monthly']['sale_net'], 'color' => '#1D4ED8'],
-    ['label' => 'Month Purchase', 'value' => (float) $overview['monthly']['purchase'], 'color' => '#3B82F6'],
-    ['label' => 'Due Receivable', 'value' => (float) $overview['alerts']['due_customers_total'], 'color' => '#93C5FD'],
+    ['label' => 'Month Sale', 'value' => (float) $overview['monthly']['sale_net'], 'color' => 'var(--chart-ink)'],
+    ['label' => 'Month Purchase', 'value' => (float) $overview['monthly']['purchase'], 'color' => '#6366F1'],
+    ['label' => 'Due Receivable', 'value' => (float) $overview['alerts']['due_customers_total'], 'color' => '#EF4444'],
 ];
 $donutSum = max(1, array_sum(array_map(fn ($s) => max(0, $s['value']), $segments)));
 $radius = 38;
@@ -65,9 +65,9 @@ $offset = 0.0;
     </div>
 </div>
 
-{{-- Row 1: 4 Clean KPI Cards (Sparklines replaced by clean indicators) --}}
+{{-- Row 1: 4 Clean KPI Cards (Fieldnote floating tactile cards) --}}
 <section aria-label="Today KPIs" class="grid-kpi">
-    <a href="/sales" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #2563eb;">
+    <a href="/sales" class="erp-card erp-card-body" style="padding:1rem 1.1rem;">
         <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Daily Sales</span>
             <x-ui.badge tone="info">Today</x-ui.badge>
@@ -76,7 +76,7 @@ $offset = 0.0;
         <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['today']['invoices_count'] }} invoices today</p>
     </a>
 
-    <a href="/reports" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #10b981;">
+    <a href="/reports" class="erp-card erp-card-body" style="padding:1rem 1.1rem;">
         <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Profit Made</span>
             <x-ui.badge :tone="$overview['today']['sale_profit'] >= 0 ? 'success' : 'danger'">
@@ -87,7 +87,7 @@ $offset = 0.0;
         <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">Discounts {{ $fmt($overview['today']['sale_discount']) }}</p>
     </a>
 
-    <a href="/accounting" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #f59e0b;">
+    <a href="/accounting" class="erp-card erp-card-body" style="padding:1rem 1.1rem;">
         <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Month Expense</span>
             <x-ui.badge tone="warning">Posted</x-ui.badge>
@@ -96,78 +96,120 @@ $offset = 0.0;
         <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">Purchases {{ $fmt($overview['monthly']['purchase']) }}</p>
     </a>
 
-    <a href="/inventory" class="erp-card erp-card-body" style="padding:0.9rem 1rem;border-top:3px solid #3b82f6;">
+    <a href="/inventory" class="erp-card erp-card-body" style="padding:1rem 1.1rem;">
         <div class="font-small" style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);font-weight:600;">
             <span>Items In Stock</span>
-            <x-ui.badge tone="info">{{ $overview['alerts']['low_stock_count'] }} low</x-ui.badge>
+            <x-ui.badge :tone="$overview['alerts']['low_stock_count'] > 0 ? 'danger' : 'info'">{{ $overview['alerts']['low_stock_count'] }} low</x-ui.badge>
         </div>
         <p class="font-display tabular-nums erp-kpi-value">{{ $overview['monthly']['total_products'] }} items</p>
         <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">{{ $overview['alerts']['expiring_soon_count'] }} expiring soon</p>
     </a>
 </section>
 
-{{-- Row 2: Bar Chart | ONE Beautiful Smooth Line Chart | Donut Chart --}}
+{{-- Row 2: Dotted Bar Chart | Dotted-Grid Smooth Line Chart | Donut Chart --}}
 <section aria-label="Dashboard Analytics Charts" class="grid-charts">
-    {{-- Bar Chart: 7-Day Cashflow --}}
-    <x-ui.card class="col-5" title="7-Day Cashflow (Bar Chart)" subtitle="Daily Debit vs Credit ledger volume">
+    {{-- Fieldnote Dot-Matrix Bar Chart: 7-Day Cashflow --}}
+    <x-ui.card class="col-5" title="7-Day Cashflow" subtitle="Daily Debit vs Credit dot matrix">
         <x-slot:action>
-            <div class="font-small" style="display:flex;gap:0.75rem;font-size:0.7rem;color:var(--text-muted);">
-                <span style="display:inline-flex;align-items:center;gap:0.3rem;"><span style="width:8px;height:8px;border-radius:2px;background:#2563eb;display:inline-block;"></span>Debit</span>
-                <span style="display:inline-flex;align-items:center;gap:0.3rem;"><span style="width:8px;height:8px;border-radius:2px;background:#38bdf8;display:inline-block;"></span>Credit</span>
+            <div class="font-small" style="display:flex;gap:0.75rem;font-size:0.68rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);">
+                <span style="display:inline-flex;align-items:center;gap:0.32rem;"><span style="width:7px;height:7px;border-radius:9999px;background:var(--chart-ink);display:inline-block;"></span>Debit</span>
+                <span style="display:inline-flex;align-items:center;gap:0.32rem;"><span style="width:7px;height:7px;border-radius:9999px;border:1.8px solid var(--chart-secondary);display:inline-block;"></span>Credit</span>
             </div>
         </x-slot:action>
+        @php
+            $dotRows = 10;
+            $peakDebit = max(array_map(fn ($d) => (float) $d['debit'], $dcSeries ?: [['debit' => 0]]));
+        @endphp
         <svg viewBox="0 0 440 175" class="erp-chart-svg" role="img" aria-label="7-Day Cashflow Bar Chart">
-            @foreach([0, 0.33, 0.66, 1] as $tick)
-                @php $gy = round(148 - $tick * 118, 1); @endphp
-                <line x1="18" y1="{{ $gy }}" x2="430" y2="{{ $gy }}" stroke="currentColor" stroke-opacity="0.09" stroke-dasharray="3 3" />
-            @endforeach
+            <defs>
+                <pattern id="cashflowDotGrid" width="14" height="12" patternUnits="userSpaceOnUse">
+                    <circle cx="7" cy="6" r="1.2" fill="var(--chart-dot-bg)" />
+                </pattern>
+            </defs>
+            <rect x="16" y="18" width="408" height="132" rx="6" fill="url(#cashflowDotGrid)" />
             @foreach($dcSeries as $idx => $day)
                 @php
-                    $gx = 28 + $idx * 58;
-                    $dh = max(3, round(($day['debit'] / $barMax) * 118, 1));
-                    $ch = max(3, round(($day['credit'] / $barMax) * 118, 1));
-                    $dy = 148 - $dh;
-                    $cy = 148 - $ch;
+                    $gx = 42 + $idx * 56;
+                    $dCount = (float) $day['debit'] > 0 ? max(1, (int) round(((float) $day['debit'] / $barMax) * $dotRows)) : 0;
+                    $cCount = (float) $day['credit'] > 0 ? max(1, (int) round(((float) $day['credit'] / $barMax) * $dotRows)) : 0;
+                    $isPeak = $peakDebit > 0 && (float) $day['debit'] === $peakDebit;
                 @endphp
-                <rect x="{{ $gx }}" y="{{ $dy }}" width="15" height="{{ $dh }}" rx="4" fill="#2563eb"
-                      data-tip="{{ $day['label'] }} Debit: {{ $fmt($day['debit']) }}" />
-                <rect x="{{ $gx + 19 }}" y="{{ $cy }}" width="15" height="{{ $ch }}" rx="4" fill="#38bdf8"
-                      data-tip="{{ $day['label'] }} Credit: {{ $fmt($day['credit']) }}" />
-                <text x="{{ $gx + 17 }}" y="166" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.65">{{ $day['label'] }}</text>
+                {{-- Debit solid dot stack --}}
+                <g data-tip="{{ $day['label'] }} Debit: {{ $fmt($day['debit']) }}">
+                    <rect x="{{ $gx - 8 }}" y="18" width="16" height="132" fill="transparent" />
+                    @for($r = 0; $r < $dCount; $r++)
+                        @php $cy = 144 - ($r * 12); @endphp
+                        <circle
+                            cx="{{ $gx }}"
+                            cy="{{ $cy }}"
+                            r="4.2"
+                            fill="{{ ($isPeak && $r === $dCount - 1) ? '#ef4444' : 'var(--chart-ink)' }}"
+                        />
+                    @endfor
+                </g>
+                {{-- Credit hollow/periwinkle dot stack --}}
+                <g data-tip="{{ $day['label'] }} Credit: {{ $fmt($day['credit']) }}">
+                    <rect x="{{ $gx + 8 }}" y="18" width="16" height="132" fill="transparent" />
+                    @for($r = 0; $r < $cCount; $r++)
+                        @php $cy = 144 - ($r * 12); @endphp
+                        <circle
+                            cx="{{ $gx + 15 }}"
+                            cy="{{ $cy }}"
+                            r="3.8"
+                            fill="var(--bg-surface)"
+                            stroke="var(--chart-secondary)"
+                            stroke-width="2"
+                        />
+                    @endfor
+                </g>
+                <text x="{{ $gx + 7 }}" y="166" text-anchor="middle" font-size="9.5" font-family="ui-monospace, monospace" fill="var(--text-muted)">{{ $day['label'] }}</text>
             @endforeach
         </svg>
     </x-ui.card>
 
-    {{-- ONE Beautiful Smooth Line/Area Chart: 7-Day Net Sales Trend --}}
-    <x-ui.card class="col-4" title="Sales Revenue Curve (7 Days)" subtitle="Smooth daily net sales trajectory">
+    {{-- Fieldnote Dotted-Grid Smooth Line/Area Chart: 7-Day Net Sales Trend --}}
+    <x-ui.card class="col-4" title="Sales Revenue Curve" subtitle="7-day net sales trajectory">
+        @php $lastPt = !empty($lineCoords) ? end($lineCoords) : null; @endphp
         <svg viewBox="0 0 440 175" class="erp-chart-svg" role="img" aria-label="7-Day Sales Line Chart">
             <defs>
+                <pattern id="salesDotGrid" width="14" height="12" patternUnits="userSpaceOnUse">
+                    <circle cx="7" cy="6" r="1.2" fill="var(--chart-dot-bg)" />
+                </pattern>
                 <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#2563eb" stop-opacity="0.28" />
-                    <stop offset="100%" stop-color="#2563eb" stop-opacity="0.01" />
+                    <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#6366f1" stop-opacity="0.0" />
                 </linearGradient>
             </defs>
-            @foreach([0, 0.5, 1] as $tick)
-                @php $gy = round(148 - $tick * 116, 1); @endphp
-                <line x1="20" y1="{{ $gy }}" x2="430" y2="{{ $gy }}" stroke="currentColor" stroke-opacity="0.09" stroke-dasharray="3 3" />
-            @endforeach
+            <rect x="16" y="18" width="412" height="134" rx="6" fill="url(#salesDotGrid)" />
             @if($areaPath !== '')
                 <path d="{{ $areaPath }}" fill="url(#salesAreaGrad)" />
-                <path d="{{ $smoothLinePath }}" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" />
+                <path d="{{ $smoothLinePath }}" fill="none" stroke="var(--chart-ink)" stroke-width="2.6" stroke-linecap="round" />
             @endif
-            @foreach($lineCoords as $pt)
-                <circle cx="{{ $pt['x'] }}" cy="{{ $pt['y'] }}" r="4.5" fill="#fff" stroke="#2563eb" stroke-width="2.4"
-                        data-tip="{{ $pt['label'] }} Sales: {{ $fmt($pt['amount']) }}" />
-                <text x="{{ $pt['x'] }}" y="166" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.65">{{ $pt['label'] }}</text>
+            @if($lastPt)
+                <line x1="{{ $lastPt['x'] }}" y1="22" x2="{{ $lastPt['x'] }}" y2="152" stroke="var(--chart-ink)" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2.5 2.5" />
+                <rect x="{{ max(20, $lastPt['x'] - 48) }}" y="4" width="52" height="16" rx="8" fill="var(--chart-ink)" />
+                <text x="{{ max(46, $lastPt['x'] - 22) }}" y="15" text-anchor="middle" font-size="8.5" font-weight="700" font-family="ui-monospace, monospace" fill="var(--bg-surface)">TODAY</text>
+            @endif
+            @foreach($lineCoords as $idx => $pt)
+                <circle
+                    cx="{{ $pt['x'] }}"
+                    cy="{{ $pt['y'] }}"
+                    r="4.2"
+                    fill="{{ $idx === count($lineCoords) - 1 ? '#6366f1' : 'var(--bg-surface)' }}"
+                    stroke="var(--chart-ink)"
+                    stroke-width="2.2"
+                    data-tip="{{ $pt['label'] }} Sales: {{ $fmt($pt['amount']) }}"
+                />
+                <text x="{{ $pt['x'] }}" y="166" text-anchor="middle" font-size="9.5" font-family="ui-monospace, monospace" fill="var(--text-muted)">{{ $pt['label'] }}</text>
             @endforeach
         </svg>
     </x-ui.card>
 
     {{-- Donut Chart: Financial Breakdown --}}
-    <x-ui.card class="col-3" title="Financial Breakdown" subtitle="Monthly share (Donut)">
-        <div style="position:relative;width:132px;height:132px;margin:0 auto 0.75rem;">
+    <x-ui.card class="col-3" title="Financial Breakdown" subtitle="Monthly share">
+        <div style="position:relative;width:136px;height:136px;margin:0 auto 0.8rem;">
             <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);" role="img" aria-label="Financial Breakdown Donut Chart">
-                <circle cx="50" cy="50" r="{{ $radius }}" fill="none" stroke="currentColor" stroke-opacity="0.09" stroke-width="12" />
+                <circle cx="50" cy="50" r="{{ $radius }}" fill="none" stroke="var(--chart-dot-bg)" stroke-width="11" stroke-dasharray="2 3" />
                 @foreach($segments as $seg)
                     @php
                         $ratio = max(0, $seg['value']) / $donutSum;
@@ -177,7 +219,7 @@ $offset = 0.0;
                         cx="50" cy="50" r="{{ $radius }}"
                         fill="none"
                         stroke="{{ $seg['color'] }}"
-                        stroke-width="12"
+                        stroke-width="11"
                         stroke-dasharray="{{ $dash }} {{ round($circ, 2) }}"
                         stroke-dashoffset="{{ round(-$offset, 2) }}"
                     />

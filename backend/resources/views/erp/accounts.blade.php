@@ -79,7 +79,7 @@
         const role = document.getElementById('emp-role').value;
         document.getElementById('emp-perms-grid').innerHTML = catalog.map(p => {
             const checked = role === 'admin' || selectedPerms.includes(p.key);
-            return `<label class="font-small" style="display:flex;align-items:flex-start;gap:0.45rem;border:1px solid ${checked ? 'rgba(37,99,235,0.35)' : 'var(--border-color)'};background:${checked ? 'var(--bg-soft-blue)' : 'transparent'};border-radius:0.55rem;padding:0.45rem;font-size:0.74rem;cursor:${role === 'admin' ? 'default' : 'pointer'};">
+            return `<label class="font-small" style="display:flex;align-items:flex-start;gap:0.45rem;border:1px solid ${checked ? 'rgba(99,102,241,0.35)' : 'var(--border-color)'};background:${checked ? 'var(--bg-soft-blue)' : 'transparent'};border-radius:0.8rem;padding:0.5rem 0.6rem;font-size:0.74rem;cursor:${role === 'admin' ? 'default' : 'pointer'};">
                 <input type="checkbox" data-perm-key="${ERP.esc(p.key)}" ${checked ? 'checked' : ''} ${role === 'admin' ? 'disabled' : ''} style="margin-top:0.15rem;">
                 <div><strong>${ERP.esc(p.label)}</strong> <span class="font-small" style="font-size:0.65rem;color:var(--text-muted);">(${ERP.esc(p.group)})</span><br><span class="font-small" style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.description)}</span></div>
             </label>`;
