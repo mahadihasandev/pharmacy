@@ -55,6 +55,13 @@ final class SessionAuthController
         return $this->success(message: 'Password updated successfully.');
     }
 
+    public function check(): JsonResponse
+    {
+        return $this->success([
+            'authenticated' => Auth::guard('web')->check(),
+        ]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         Auth::guard('web')->logout();

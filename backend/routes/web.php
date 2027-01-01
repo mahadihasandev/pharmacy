@@ -15,6 +15,7 @@ use App\Http\Controllers\Web\SessionAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Session Auth
+Route::get('/session/check', [SessionAuthController::class, 'check']);
 Route::post('/session/login', [SessionAuthController::class, 'login'])->middleware('throttle:auth');
 Route::post('/session/register', [SessionAuthController::class, 'register'])->middleware('throttle:auth');
 Route::post('/session/logout', [SessionAuthController::class, 'logout']);

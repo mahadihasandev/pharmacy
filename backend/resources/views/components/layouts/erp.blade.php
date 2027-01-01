@@ -28,6 +28,11 @@ $todayLabel = now()->format('d M Y');
         if (localStorage.getItem('erp-theme') === 'dark') {
             document.documentElement.classList.add('dark');
         }
+        try {
+            if (sessionStorage.getItem('erp_logged_out') === '1') {
+                document.documentElement.style.visibility = 'hidden';
+            }
+        } catch (e) {}
     </script>
     <link rel="stylesheet" href="{{ asset('erp/erp.css') }}?v={{ @filemtime(public_path('erp/erp.css')) ?: 1 }}">
 </head>

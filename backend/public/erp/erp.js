@@ -266,15 +266,54 @@ window.ERP = (() => {
     // Sign out
     document.querySelectorAll('[data-erp-logout]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        setDrawerOpen(false);
         clearClientCache();
+        try {
+          sessionStorage.setItem('erp_logged_out', '1');
+          localStorage.setItem('erp_logout_ts', String(Date.now()));
+        } catch {}
         startNavProgress();
         try {
           await api('/session/logout', { method: 'POST' });
-        } finally {
-          window.location.href = '/';
-        }
+        } catch {}
+        window.location.replace('/');
       });
     });
+
+    // Guard against mobile/desktop Back button restoring an authenticated page from BFCache after logout
+    const verifySessionOrRedirect = async () => {
+      if (!document.getElementById('erp-page-content')) return;
+      document.documentElement.style.visibility = 'hidden';
+      try {
+        const res = await fetch('/session/check', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || !payload?.data?.authenticated) {
+          clearClientCache();
+          window.location.replace('/');
+          return;
+        }
+        try { sessionStorage.removeItem('erp_logged_out'); } catch {}
+        document.documentElement.style.visibility = '';
+      } catch {
+        window.location.replace('/');
+      }
+    };
+
+    if (document.getElementById('erp-page-content')) {
+      let flaggedOut = false;
+      try { flaggedOut = sessionStorage.getItem('erp_logged_out') === '1'; } catch {}
+      const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+      if (flaggedOut || navEntry?.type === 'back_forward') {
+        verifySessionOrRedirect();
+      }
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'erp_logout_ts') verifySessionOrRedirect();
+      });
+    }
 
     // Modal close buttons / backdrop (delegated so PJAX-swapped modals work automatically)
     document.addEventListener('click', (e) => {
@@ -325,6 +364,7 @@ window.ERP = (() => {
       const entry = { exp: now + 60_000, html: null, promise: null };
       entry.promise = fetch(href, {
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'X-ERP-PJAX': '1', Accept: 'text/html' },
       })
         .then(async (res) => {
@@ -367,7 +407,7 @@ window.ERP = (() => {
       const nextContent = doc.getElementById('erp-page-content');
       const curContent = document.getElementById('erp-page-content');
       if (!nextContent || !curContent) {
-        window.location.href = href;
+        window.location.replace(href);
         return;
       }
 
@@ -484,6 +524,13 @@ window.ERP = (() => {
     });
 
     window.addEventListener('popstate', () => {
+      let flaggedOut = false;
+      try { flaggedOut = sessionStorage.getItem('erp_logged_out') === '1'; } catch {}
+      if (flaggedOut) {
+        clearClientCache();
+        window.location.replace('/');
+        return;
+      }
       const href = window.location.pathname + window.location.search;
       if (document.getElementById('erp-page-content')) {
         navigateTo(href, false, null);
@@ -491,7 +538,17 @@ window.ERP = (() => {
         window.location.reload();
       }
     });
-    window.addEventListener('pageshow', stopNavProgress);
+    window.addEventListener('pageshow', (e) => {
+      stopNavProgress();
+      let flaggedOut = false;
+      try { flaggedOut = sessionStorage.getItem('erp_logged_out') === '1'; } catch {}
+      const navEntry = performance.getEntriesByType?.('navigation')?.[0];
+      if (document.getElementById('erp-page-content') && (e.persisted || flaggedOut || navEntry?.type === 'back_forward')) {
+        verifySessionOrRedirect();
+      } else if (!document.getElementById('erp-page-content') && e.persisted) {
+        window.location.reload();
+      }
+    });
   };
 
   const initTabs = (rootSelector, onChange) => {

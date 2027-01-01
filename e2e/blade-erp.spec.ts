@@ -264,6 +264,20 @@ test.describe('Infinite Pharma Blade ERP Full Verification', () => {
       await expect(page.locator('#erp-page-content')).toBeVisible();
       await assertNoOverflow(p);
     }
+
+    // Mobile logout + Back button must NOT restore authenticated ERP screens
+    await page.getByRole('button', { name: 'Open mobile navigation' }).click();
+    await expect(drawer).toHaveClass(/\bopen\b/);
+    await page.getByRole('button', { name: 'Sign out mobile' }).click();
+    await expect(page.getByRole('button', { name: 'Sign In to ERP' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Sign In to ERP' })).toBeVisible();
+    await expect(page.locator('#erp-page-content')).toHaveCount(0);
+
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Sign In to ERP' })).toBeVisible();
+    await expect(page.locator('#erp-page-content')).toHaveCount(0);
   });
 
   test('verifies pharmacy manager workflows: VAT receipt, instant purchase, barcode/rack/opening stock, party edit, reports & cashier receipt', async ({

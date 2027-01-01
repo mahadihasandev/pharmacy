@@ -220,8 +220,9 @@
                     method: 'POST',
                     body: payload,
                 });
+                try { sessionStorage.removeItem('erp_logged_out'); } catch {}
                 ERP.startNavProgress();
-                window.location.reload();
+                window.location.replace(window.location.pathname + window.location.search);
             } catch (err) {
                 const msg = ERP.firstError(err, 'Authentication failed.');
                 errEl.textContent = msg;

@@ -26,7 +26,16 @@ final class PharmacyApiTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('Sign In to ERP');
+            ->assertSee('Sign In to ERP')
+            ->assertHeader('Pragma', 'no-cache');
+
+        $cacheControl = (string) $this->get('/')->headers->get('Cache-Control');
+        $this->assertStringContainsString('no-store', $cacheControl);
+        $this->assertStringContainsString('no-cache', $cacheControl);
+
+        $this->getJson('/session/check')
+            ->assertOk()
+            ->assertJsonPath('data.authenticated', false);
     }
 
     public function test_protected_routes_require_session_auth_and_admin_rbac(): void
