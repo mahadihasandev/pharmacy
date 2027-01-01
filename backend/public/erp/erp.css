@@ -1299,21 +1299,21 @@ html.dark .erp-auth-shell {
   pointer-events: none;
   user-select: none;
   overflow: hidden;
-  color: #1d4ed8;
+  color: #3730a3;
 }
 
 html.dark .erp-auth-bg {
-  color: #60a5fa;
+  color: #818cf8;
 }
 
 .erp-auth-motif {
   position: absolute;
-  opacity: 0.075;
+  opacity: 0.135;
   height: auto;
 }
 
 html.dark .erp-auth-motif {
-  opacity: 0.11;
+  opacity: 0.17;
 }
 
 .erp-auth-motif--tl {
@@ -1345,7 +1345,7 @@ html.dark .erp-auth-motif {
   left: clamp(2rem, 8vw, 7.5rem);
   width: 6.5rem;
   transform: translateY(-50%);
-  opacity: 0.06;
+  opacity: 0.11;
 }
 
 .erp-auth-motif--mr {
@@ -1353,12 +1353,12 @@ html.dark .erp-auth-motif {
   right: clamp(2rem, 8vw, 7.5rem);
   width: 6.5rem;
   transform: translateY(-50%);
-  opacity: 0.06;
+  opacity: 0.11;
 }
 
 html.dark .erp-auth-motif--ml,
 html.dark .erp-auth-motif--mr {
-  opacity: 0.085;
+  opacity: 0.14;
 }
 
 .erp-auth-card {
@@ -1389,10 +1389,10 @@ html.dark .erp-auth-card .erp-card {
 
 @media (max-width: 640px) {
   .erp-auth-motif {
-    opacity: 0.055;
+    opacity: 0.105;
   }
   html.dark .erp-auth-motif {
-    opacity: 0.08;
+    opacity: 0.135;
   }
   .erp-auth-motif--tr,
   .erp-auth-motif--bl {
