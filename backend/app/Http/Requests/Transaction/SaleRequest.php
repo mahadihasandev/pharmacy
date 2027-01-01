@@ -28,6 +28,7 @@ final class SaleRequest extends FormRequest
             'discount_value' => ['sometimes', 'numeric', 'min:0', 'max:9999999'],
             'spl_discount_type' => ['sometimes', 'string', Rule::enum(DiscountType::class)],
             'spl_discount_value' => ['sometimes', 'numeric', 'min:0', 'max:9999999'],
+            'total_vat' => ['sometimes', 'numeric', 'min:0', 'max:9999999'],
             'paid_amount' => ['sometimes', 'numeric', 'min:0', 'max:99999999'],
             'received_amount' => ['sometimes', 'numeric', 'min:0', 'max:99999999'],
             'payment_account_id' => ['nullable', 'integer', 'exists:accounts,id'],

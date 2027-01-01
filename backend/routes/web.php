@@ -89,7 +89,7 @@ Route::prefix('api/v1')->middleware(['auth', 'throttle:api'])->group(function ()
     Route::post('/sales', [SaleController::class, 'store'])
         ->middleware('permission:pos.access,sales.manage');
     Route::get('/sales/by-invoice/{invoiceNo}', [SaleController::class, 'showByInvoice'])
-        ->middleware('permission:sales.manage');
+        ->middleware('permission:dashboard.view,sales.manage');
     Route::get('/pos-holds', [SaleController::class, 'holdsIndex'])
         ->middleware('permission:pos.access');
     Route::post('/pos-holds', [SaleController::class, 'holdsStore'])

@@ -265,4 +265,79 @@ test.describe('Infinite Pharma Blade ERP Full Verification', () => {
       await assertNoOverflow(p);
     }
   });
+
+  test('verifies pharmacy manager workflows: VAT receipt, instant purchase, barcode/rack/opening stock, party edit, reports & cashier receipt', async ({
+    page,
+  }) => {
+    await signInAsAdmin(page);
+    const sidebar = page.getByRole('navigation', { name: 'Main navigation' });
+
+    // 1. Products: create medicine with Barcode, Rack & Opening Stock
+    await sidebar.getByRole('link', { name: 'Medicines & Catalog', exact: true }).click();
+    await expect(page).toHaveURL(/\/products$/);
+    const code = `QA-${Date.now().toString().slice(-4)}`;
+    await page.getByRole('button', { name: '+ Add Medicine' }).click();
+    await page.locator('#pm-name').fill('QA Manager Syrup 100ml');
+    await page.locator('#pm-code').fill(code);
+    await page.locator('#pm-barcode').fill(`890${Date.now().toString().slice(-7)}`);
+    await page.locator('#pm-rack').fill('R-QA9');
+    await page.locator('#pm-open').fill('5');
+    await page.locator('#pm-cost').fill('80');
+    await page.locator('#pm-mrp').fill('120');
+    await page.getByRole('button', { name: 'Save Medicine' }).click();
+    await expect(page.getByText('QA Manager Syrup 100ml')).toBeVisible();
+    await expect(page.getByText('Rack R-QA9')).toBeVisible();
+
+    // 2. Parties: edit existing registered customer
+    await sidebar.getByRole('link', { name: 'Customers & Suppliers', exact: true }).click();
+    await expect(page).toHaveURL(/\/parties$/);
+    await page.locator('[data-edit-party]').first().click();
+    await page.locator('#pt-mobile').fill('01799001122');
+    await page.locator('#party-form button[type="submit"]').click();
+    await expect(page.getByText('01799001122').first()).toBeVisible();
+
+    // 3. POS: VAT + Print without discount + Pay & Print receipt + Instant Purchase add to cart
+    await sidebar.getByRole('link', { name: 'POS Terminal', exact: true }).click();
+    await expect(page).toHaveURL(/\/pos$/);
+    await page.getByRole('button', { name: /Napa Extra 500mg/i }).click();
+    await page.getByLabel('Discount value (F4)').fill('10');
+    await page.locator('#pos-vat').fill('15');
+    await expect(page.locator('#pos-payable')).toHaveText('৳ 255.00');
+    await page.locator('#pos-no-disc-print').check();
+    await page.getByRole('button', { name: 'Pay & Print' }).click();
+    await expect(page.locator('#pos-receipt-body')).toContainText('৳ 15.00');
+    await expect(page.locator('#pos-receipt-body')).toContainText('৳ 255.00');
+    await expect(page.locator('#pos-receipt-body')).not.toContainText('Discount');
+    await page.locator('#pos-receipt-modal [data-modal-close="pos-receipt-modal"]').first().click();
+
+    await page.getByRole('button', { name: 'Instant Purchase' }).click();
+    await page.locator('#pos-instant-form input[name="big_qty"]').fill('2');
+    await page.getByRole('button', { name: 'Save & Add to Cart' }).click();
+    await expect(page.locator('#pos-line-count')).toHaveText('1');
+
+    // 4. Purchases: live Due calculation on New Purchase
+    await sidebar.getByRole('link', { name: 'Purchases', exact: true }).click();
+    await expect(page).toHaveURL(/\/purchases$/);
+    await page.getByRole('tab', { name: 'New Purchase' }).click();
+    await expect(page.locator('#pur-due')).toBeVisible();
+
+    // 5. Reports: Status filter & Purchase Summary tab
+    await sidebar.getByRole('link', { name: 'Business Analytics', exact: true }).click();
+    await expect(page).toHaveURL(/\/reports$/);
+    await page.locator('#rep-sp-status').selectOption('paid');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText(/Filtered Net Sales:/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Purchase Summary' }).click();
+    await expect(page.getByText(/Total Purchases:/)).toBeVisible();
+
+    // 6. Cashier can open View Receipt on Dashboard without 403
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.getByLabel('Work Email').fill('cashier@pharmacy.local');
+    await page.getByLabel('Password', { exact: true }).fill('Password123!');
+    await page.getByRole('button', { name: 'Sign In to ERP' }).click();
+    await expect(page.getByText('Recent Transactions')).toBeVisible();
+    await page.locator('[data-view-sale]').first().click();
+    await expect(page.locator('#dash-receipt-body')).toContainText('Grand Total');
+    await expect(page.locator('#dash-receipt-body')).toContainText('Print Receipt');
+  });
 });

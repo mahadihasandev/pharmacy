@@ -76,6 +76,8 @@ final class SaleService
                 ];
             }
 
+            $totalVat = round($totalVat + max(0, (float) ($data['total_vat'] ?? 0)), 2);
+
             $discountType = DiscountType::from((string) ($data['discount_type'] ?? 'flat'));
             $discountVal = (float) ($data['discount_value'] ?? 0);
             $discountAmount = $discountType->compute($gross, $discountVal);
@@ -201,6 +203,29 @@ final class SaleService
             $returnNo = sprintf('RET-%s-%s', now()->format('ymd'), strtoupper(substr(uniqid(), -5)));
             $date = (string) ($data['date'] ?? now()->toDateString());
 
+            $soldByProduct = [];
+            foreach ($sale->items as $saleItem) {
+                $pid = (int) $saleItem->product_id;
+                $soldByProduct[$pid] = ($soldByProduct[$pid] ?? 0) + $saleItem->product->toSmallUnits(
+                    (int) $saleItem->big_qty,
+                    (int) $saleItem->small_qty,
+                );
+            }
+
+            $alreadyReturnedByProduct = [];
+            $priorReturnItems = SaleReturnItem::query()
+                ->with('product:id,pack_conversion')
+                ->whereHas('saleReturn', fn ($q) => $q->where('sale_id', $sale->id))
+                ->get();
+            foreach ($priorReturnItems as $prev) {
+                $pid = (int) $prev->product_id;
+                $alreadyReturnedByProduct[$pid] = ($alreadyReturnedByProduct[$pid] ?? 0) + $prev->product->toSmallUnits(
+                    (int) $prev->big_qty,
+                    (int) $prev->small_qty,
+                );
+            }
+
+            $requestedByProduct = [];
             $totalReturn = 0.0;
             $prepared = [];
 
@@ -213,6 +238,18 @@ final class SaleService
                 if ($totalSmall <= 0) {
                     continue;
                 }
+
+                $soldSmall = $soldByProduct[$product->id] ?? 0;
+                $prevReturnedSmall = $alreadyReturnedByProduct[$product->id] ?? 0;
+                $requestedSmall = ($requestedByProduct[$product->id] ?? 0) + $totalSmall;
+                $remainingReturnable = max(0, $soldSmall - $prevReturnedSmall);
+
+                if ($soldSmall <= 0 || $requestedSmall > $remainingReturnable) {
+                    throw ValidationException::withMessages([
+                        'items' => ["Return quantity for {$product->name} exceeds remaining returnable quantity on {$sale->invoice_no}."],
+                    ]);
+                }
+                $requestedByProduct[$product->id] = $requestedSmall;
 
                 $unitPrice = (float) ($row['unit_price'] ?? $product->mrp);
                 $subtotal = round(($totalSmall / max(1, $product->pack_conversion)) * $unitPrice, 2);

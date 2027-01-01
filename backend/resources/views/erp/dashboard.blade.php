@@ -377,13 +377,25 @@ $offset = 0.0;
             try {
                 const res = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
                 const s = res.data;
+                const showDisc = !s.print_without_discount && Number(s.discount_amount || 0) > 0;
+                const vat = Number(s.total_vat || 0);
                 body.innerHTML = `
-                    <p style="margin:0 0 0.5rem;"><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · Customer: ${ERP.esc(s.customer?.name)}</p>
+                    <p style="margin:0 0 0.5rem;"><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · Customer: ${ERP.esc(s.customer?.name)}${s.payment_account ? ` · ${ERP.esc(s.payment_account)}` : ''}</p>
                     <div class="erp-table-wrap"><table class="erp-table">
                         <thead><tr><th>Medicine</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Subtotal</th></tr></thead>
                         <tbody>${s.items.map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
                     </table></div>
-                    <p style="margin:0.65rem 0 0;text-align:right;font-weight:700;">Total: ${ERP.money(s.grand_total)}</p>
+                    <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.2rem;border-top:1px dashed var(--border-subtle);padding-top:0.5rem;">
+                        <div style="display:flex;justify-content:space-between;"><span>Gross Amount</span><span class="tabular-nums">${ERP.money(s.gross_amount)}</span></div>
+                        ${showDisc ? `<div style="display:flex;justify-content:space-between;"><span>Discount</span><span class="tabular-nums">- ${ERP.money(s.discount_amount)}</span></div>` : ''}
+                        ${vat > 0 ? `<div style="display:flex;justify-content:space-between;"><span>VAT</span><span class="tabular-nums">+ ${ERP.money(vat)}</span></div>` : ''}
+                        <div style="display:flex;justify-content:space-between;font-weight:700;font-size:0.86rem;"><span>Grand Total</span><span class="tabular-nums">${ERP.money(s.grand_total)}</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Paid</span><span class="tabular-nums">${ERP.money(s.paid_amount)}</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span>Due</span><span class="tabular-nums">${ERP.money(s.due_amount)}</span></div>
+                    </div>
+                    <div style="margin-top:0.75rem;display:flex;justify-content:flex-end;">
+                        <button type="button" class="erp-btn erp-btn-outline erp-btn-sm" onclick="window.print()">Print Receipt</button>
+                    </div>
                 `;
             } catch (err) {
                 body.innerHTML = ERP.errorStateHtml('Unable to load receipt', ERP.firstError(err));

@@ -151,27 +151,32 @@
 
     document.getElementById('adj-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        try {
-            const res = await ERP.api('/api/v1/inventory/adjustments', {
-                method: 'POST',
-                body: {
-                    date: ERP.todayIso(),
-                    note: document.getElementById('adj-note').value || 'Adjustment',
-                    items: [{
-                        product_id: Number(document.getElementById('adj-prod').value),
-                        direction: document.getElementById('adj-dir').value,
-                        big_qty: Number(document.getElementById('adj-big').value),
-                        small_qty: 0,
-                    }],
-                },
-            });
-            ERP.toast(res.message);
-            batchesLoaded = false;
-            loadStock();
-            loadAdjustments();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/inventory/adjustments', {
+                    method: 'POST',
+                    body: {
+                        date: ERP.todayIso(),
+                        note: document.getElementById('adj-note').value || 'Adjustment',
+                        items: [{
+                            product_id: Number(document.getElementById('adj-prod').value),
+                            direction: document.getElementById('adj-dir').value,
+                            big_qty: Number(document.getElementById('adj-big').value),
+                            small_qty: 0,
+                        }],
+                    },
+                });
+                ERP.toast(res.message);
+                document.getElementById('adj-note').value = '';
+                document.getElementById('adj-big').value = '1';
+                batchesLoaded = false;
+                loadStock();
+                loadAdjustments();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Posting...');
     });
 
     if (PAGE_INIT?.stock) {

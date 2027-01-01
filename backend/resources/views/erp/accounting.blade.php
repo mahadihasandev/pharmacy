@@ -127,7 +127,8 @@
         box.innerHTML = ERP.skeletonTable(5, 5);
         try {
             const tb = (await ERP.api('/api/v1/accounting/trial-balance')).data;
-            box.innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Trial Balance Total: DR ${ERP.money(tb.total_debit)} | CR ${ERP.money(tb.total_credit)}</h3></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Code</th><th>Account</th><th>Group</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>${tb.rows.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.code)}</td><td>${ERP.esc(r.name)}</td><td>${ERP.esc(r.group)}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+            const balanced = Math.abs(Number(tb.total_debit) - Number(tb.total_credit)) < 0.01;
+            box.innerHTML = `<div class="erp-card"><div class="erp-card-head"><h3 class="erp-card-title">Trial Balance Total: DR ${ERP.money(tb.total_debit)} | CR ${ERP.money(tb.total_credit)}</h3><span class="erp-badge ${balanced ? 'tone-success' : 'tone-danger'}">${balanced ? 'Balanced' : 'Mismatch'}</span></div><div class="erp-card-body"><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Code</th><th>Account</th><th>Group</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>${tb.rows.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.code)}</td><td>${ERP.esc(r.name)}</td><td>${ERP.esc(r.group)}</td><td class="text-right tabular-nums">${ERP.money(r.debit)}</td><td class="text-right tabular-nums">${ERP.money(r.credit)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
         } catch (err) {
             box.innerHTML = ERP.errorStateHtml('Failed to load trial balance', ERP.firstError(err));
         }
@@ -215,6 +216,8 @@
                 });
                 ERP.toast(res.message);
                 document.getElementById('v-narration').value = '';
+                document.getElementById('v-ref').value = '';
+                vLines = accounts.length ? [{ account_id: accounts[0].id, debit: 0, credit: 0 }, { account_id: accounts[0].id, debit: 0, credit: 0 }] : [];
                 loadAll();
             } catch (err) {
                 ERP.toast(ERP.firstError(err), 'error');

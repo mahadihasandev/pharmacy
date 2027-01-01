@@ -57,7 +57,7 @@ final class SaleController
                 'total_vat' => (float) $s->total_vat,
                 'grand_total' => (float) $s->grand_total,
                 'total_cost' => (float) $s->total_cost,
-                'estimated_profit' => round((float) $s->grand_total - (float) $s->total_cost, 2),
+                'estimated_profit' => round(((float) $s->grand_total - (float) $s->total_vat) - (float) $s->total_cost, 2),
                 'paid_amount' => (float) $s->paid_amount,
                 'due_amount' => (float) $s->due_amount,
                 'change_amount' => (float) $s->change_amount,
@@ -72,7 +72,7 @@ final class SaleController
     public function showByInvoice(string $invoiceNo): JsonResponse
     {
         $sale = Sale::query()
-            ->with(['customer:id,name,mobile', 'items.product:id,name,code,pack_conversion,mrp'])
+            ->with(['customer:id,name,mobile', 'paymentAccount:id,name', 'items.product:id,name,code,pack_conversion,mrp'])
             ->where('invoice_no', trim($invoiceNo))
             ->firstOrFail();
 
@@ -81,9 +81,15 @@ final class SaleController
             'invoice_no' => $sale->invoice_no,
             'date' => $sale->date->toDateString(),
             'customer' => $sale->customer,
+            'payment_account' => $sale->paymentAccount?->name,
+            'gross_amount' => (float) $sale->gross_amount,
+            'discount_amount' => (float) ($sale->discount_amount + $sale->spl_discount_amount),
+            'total_vat' => (float) $sale->total_vat,
             'grand_total' => (float) $sale->grand_total,
             'paid_amount' => (float) $sale->paid_amount,
             'due_amount' => (float) $sale->due_amount,
+            'change_amount' => (float) $sale->change_amount,
+            'print_without_discount' => (bool) $sale->print_without_discount,
             'items' => $sale->items->map(fn ($item): array => [
                 'id' => $item->id,
                 'product_id' => $item->product_id,
@@ -109,10 +115,14 @@ final class SaleController
             'invoice_no' => $sale->invoice_no,
             'date' => $sale->date->toDateString(),
             'customer' => $sale->customer,
+            'gross_amount' => (float) $sale->gross_amount,
+            'discount_amount' => (float) ($sale->discount_amount + $sale->spl_discount_amount),
+            'total_vat' => (float) $sale->total_vat,
             'grand_total' => (float) $sale->grand_total,
             'paid_amount' => (float) $sale->paid_amount,
             'due_amount' => (float) $sale->due_amount,
             'change_amount' => (float) $sale->change_amount,
+            'print_without_discount' => (bool) $sale->print_without_discount,
             'items' => $sale->items->map(fn ($i): array => [
                 'product_name' => $i->product->name,
                 'big_qty' => $i->big_qty,

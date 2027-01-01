@@ -414,20 +414,36 @@
             ERP.toast(`Sale ${res.data.invoice_no} completed.`);
             if (printAfter) {
                 const s = res.data;
+                const hideDisc = !!s.print_without_discount;
                 document.getElementById('pos-receipt-body').innerHTML = `
-                    <p style="margin:0 0 0.5rem;"><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · ${ERP.esc(s.customer?.name || '')}</p>
+                    <div style="text-align:center;margin-bottom:0.65rem;padding-bottom:0.5rem;border-bottom:1px dashed var(--border-strong);">
+                        <strong style="font-size:0.95rem;">{{ $companyName }}</strong>
+                        <p class="font-small" style="margin:0.15rem 0 0;font-size:0.72rem;color:var(--text-muted);">${ERP.esc(s.invoice_no)} · ${ERP.esc(s.date)}</p>
+                        <p class="font-small" style="margin:0.1rem 0 0;font-size:0.72rem;color:var(--text-muted);">Customer: ${ERP.esc(s.customer?.name || 'Walk-in')}</p>
+                    </div>
                     <div class="erp-table-wrap"><table class="erp-table">
                         <thead><tr><th>Medicine</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Total</th></tr></thead>
                         <tbody>${(s.items || []).map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
                     </table></div>
-                    <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.2rem;text-align:right;">
-                        <span>Grand Total: <strong>${ERP.money(s.grand_total)}</strong></span>
-                        <span>Paid: ${ERP.money(s.paid_amount)} · Due: ${ERP.money(s.due_amount)}</span>
+                    <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.2rem;text-align:right;font-size:0.76rem;">
+                        ${!hideDisc && s.discount_amount > 0 ? `<span>Gross: <span class="tabular-nums">${ERP.money(s.gross_amount)}</span> · Discount: <span class="tabular-nums">- ${ERP.money(s.discount_amount)}</span></span>` : ''}
+                        ${s.total_vat > 0 ? `<span>VAT: <span class="tabular-nums">${ERP.money(s.total_vat)}</span></span>` : ''}
+                        <span style="font-size:0.88rem;">Grand Total: <strong class="tabular-nums">${ERP.money(s.grand_total)}</strong></span>
+                        <span>Paid: <strong class="tabular-nums">${ERP.money(s.paid_amount)}</strong>${s.change_amount > 0 ? ` · Change: <strong class="tabular-nums">${ERP.money(s.change_amount)}</strong>` : ''}${s.due_amount > 0 ? ` · Due: <strong class="tabular-nums" style="color:#dc2626;">${ERP.money(s.due_amount)}</strong>` : ''}</span>
                     </div>`;
                 ERP.openModal('pos-receipt-modal');
             }
             resetCart();
             loadProducts();
+            ERP.api('/api/v1/parties?type=customer', { noCache: true }).then((cRes) => {
+                const prevVal = document.getElementById('pos-customer').value;
+                state.customers = cRes.data || [];
+                const sel = document.getElementById('pos-customer');
+                sel.innerHTML = state.customers
+                    .map(c => `<option value="${c.id}">${ERP.esc(c.name)}${c.current_due > 0 ? ` (Due: ${ERP.money(c.current_due)})` : ''}</option>`)
+                    .join('');
+                if (prevVal) sel.value = prevVal;
+            }).catch(() => {});
         } catch (err) {
             ERP.toast(ERP.firstError(err, 'Checkout failed.'), 'error');
         }
@@ -494,18 +510,24 @@
             list.innerHTML = ERP.emptyStateHtml('No held orders', 'Click Hold to park an active cart for later.');
         } else {
             list.innerHTML = state.holds.map(h => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.55rem;border:1px solid var(--border-color);border-radius:0.65rem;margin-bottom:0.5rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.55rem;border:1px solid var(--border-color);border-radius:0.85rem;margin-bottom:0.5rem;">
                     <div>
                         <strong>${ERP.esc(h.reference)}</strong>
                         <p class="font-small" style="margin:0;font-size:0.72rem;color:var(--text-muted);">${ERP.esc(h.customer?.name || 'Walk-in')} · ${(h.cart_payload || []).length} lines</p>
                     </div>
-                    <button type="button" class="erp-btn erp-btn-primary erp-btn-xs" data-resume-hold="${h.id}">Resume</button>
+                    <div style="display:flex;gap:0.35rem;">
+                        <button type="button" class="erp-btn erp-btn-primary erp-btn-xs" data-resume-hold="${h.id}">Resume</button>
+                        <button type="button" class="erp-btn erp-btn-ghost erp-btn-xs" data-delete-hold="${h.id}" style="color:#dc2626;">Delete</button>
+                    </div>
                 </div>`).join('');
             list.querySelectorAll('[data-resume-hold]').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     const id = Number(btn.getAttribute('data-resume-hold'));
                     const hold = state.holds.find(x => x.id === id);
                     if (!hold) return;
+                    if (hold.customer_id) {
+                        document.getElementById('pos-customer').value = String(hold.customer_id);
+                    }
                     state.cart = Array.isArray(hold.cart_payload) ? hold.cart_payload : [];
                     renderCart();
                     await ERP.api(`/api/v1/pos-holds/${id}`, { method: 'DELETE' });
@@ -513,6 +535,19 @@
                     document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
                     ERP.closeModal('pos-holds-modal');
                     ERP.toast('Held order restored.');
+                });
+            });
+            list.querySelectorAll('[data-delete-hold]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = Number(btn.getAttribute('data-delete-hold'));
+                    await ERP.api(`/api/v1/pos-holds/${id}`, { method: 'DELETE' });
+                    state.holds = state.holds.filter(x => x.id !== id);
+                    document.getElementById('pos-holds-btn').textContent = `Holds (${state.holds.length})`;
+                    btn.closest('div[style]')?.remove();
+                    if (!state.holds.length) {
+                        list.innerHTML = ERP.emptyStateHtml('No held orders', 'Click Hold to park an active cart for later.');
+                    }
+                    ERP.toast('Held order discarded.', 'info');
                 });
             });
         }
@@ -539,9 +574,27 @@
         }
     });
 
+    const syncInstantTotal = () => {
+        const qty = Math.max(1, Number(document.querySelector('#pos-instant-form input[name="big_qty"]')?.value || 1));
+        const cost = Math.max(0, Number(document.getElementById('inst-cost')?.value || 0));
+        document.getElementById('inst-paid').value = (qty * cost).toFixed(2);
+    };
+    document.getElementById('inst-product').addEventListener('change', (e) => {
+        const prod = state.products.find(p => p.id === Number(e.target.value));
+        if (prod) {
+            document.getElementById('inst-supplier').value = String(prod.supplier_id);
+            document.getElementById('inst-cost').value = String(prod.unit_price);
+            syncInstantTotal();
+        }
+    });
+    document.querySelector('#pos-instant-form input[name="big_qty"]')?.addEventListener('input', syncInstantTotal);
+    document.getElementById('inst-cost')?.addEventListener('input', syncInstantTotal);
+
     document.getElementById('pos-instant-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        const productId = Number(fd.get('product_id'));
+        const restockedQty = Number(fd.get('big_qty'));
         try {
             await ERP.api('/api/v1/purchases', {
                 method: 'POST',
@@ -552,8 +605,8 @@
                     paid_amount: Number(fd.get('paid_amount')),
                     payment_account_id: Number(document.getElementById('pos-pay-acc').value),
                     items: [{
-                        product_id: Number(fd.get('product_id')),
-                        big_qty: Number(fd.get('big_qty')),
+                        product_id: productId,
+                        big_qty: restockedQty,
                         small_qty: 0,
                         unit_price: Number(fd.get('unit_price')),
                         batch_no: `INST-${Date.now().toString().slice(-4)}`,
@@ -561,8 +614,27 @@
                 },
             });
             ERP.closeModal('pos-instant-modal');
-            ERP.toast('Instant purchase recorded & stock updated.');
             await loadProducts();
+            const prod = state.products.find(p => p.id === productId);
+            if (prod) {
+                const existing = state.cart.find(c => c.product_id === prod.id);
+                if (existing) {
+                    existing.big_qty += 1;
+                } else {
+                    state.cart.push({
+                        product_id: prod.id,
+                        name: prod.name,
+                        pack_conversion: Math.max(1, prod.pack_conversion || 1),
+                        unit_mrp: Number(prod.mrp),
+                        unit_cost: Number(prod.unit_price),
+                        big_qty: 1,
+                        small_qty: 0,
+                        line_discount: 0,
+                    });
+                }
+                renderCart();
+            }
+            ERP.toast('Instant purchase recorded, stock updated & added to cart.');
         } catch (err) {
             ERP.toast(ERP.firstError(err), 'error');
         }

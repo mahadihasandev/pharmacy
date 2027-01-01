@@ -51,9 +51,15 @@ final class PartyController
     public function update(PartyRequest $request, Party $party): JsonResponse
     {
         $party->update($request->validated());
+        if ($party->account_id && isset($request->validated()['name'])) {
+            $party->account()->update(['name' => $party->name]);
+            ErpCache::bump('accounting');
+        }
         Cache::forget('erp.parties.all');
         Cache::forget('erp.parties.customer');
         Cache::forget('erp.parties.supplier');
+        ErpCache::bump('parties');
+        ErpCache::bump('reports');
 
         return $this->success(new PartyResource($party->fresh('account:id,code,name')), 'Party updated.');
     }

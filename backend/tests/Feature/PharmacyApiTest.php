@@ -209,4 +209,89 @@ final class PharmacyApiTest extends TestCase
             0.01,
         );
     }
+
+    public function test_pos_vat_over_return_guard_and_cashier_receipt_lookup(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::query()->where('email', 'pharmacist@pharmacy.local')->firstOrFail();
+        $this->actingAs($admin);
+
+        $customer = Party::query()->where('type', 'customer')->where('is_walk_in', true)->firstOrFail();
+        $product = Product::query()->where('code', 'NAPA-500')->firstOrFail();
+        $cash = Account::query()->where('system_key', 'cash')->firstOrFail();
+
+        // 1 Box = 250 gross, -10 flat discount = 240 net, +25 VAT = 265 grand total
+        $saleRes = $this->postJson('/api/v1/sales', [
+            'customer_id' => $customer->id,
+            'sale_channel' => 'pos',
+            'payment_account_id' => $cash->id,
+            'discount_type' => 'flat',
+            'discount_value' => 10,
+            'total_vat' => 25,
+            'paid_amount' => 265,
+            'received_amount' => 300,
+            'print_without_discount' => true,
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 1, 'small_qty' => 0],
+            ],
+        ]);
+
+        $saleRes->assertCreated()
+            ->assertJsonPath('data.gross_amount', 250)
+            ->assertJsonPath('data.discount_amount', 10)
+            ->assertJsonPath('data.total_vat', 25)
+            ->assertJsonPath('data.grand_total', 265)
+            ->assertJsonPath('data.change_amount', 35)
+            ->assertJsonPath('data.print_without_discount', true);
+
+        $saleId = $saleRes->json('data.id');
+        $invoiceNo = $saleRes->json('data.invoice_no');
+
+        // Trial Balance & Balance Sheet stay balanced with VAT liability posted
+        $tb = $this->getJson('/api/v1/accounting/trial-balance')->assertOk();
+        $this->assertEqualsWithDelta($tb->json('data.total_debit'), $tb->json('data.total_credit'), 0.01);
+        $bs = $this->getJson('/api/v1/accounting/balance-sheet')->assertOk();
+        $this->assertEqualsWithDelta($bs->json('data.total_assets'), $bs->json('data.total_liabilities_and_equity'), 0.01);
+
+        // Sales profit report excludes VAT from net_sale
+        $report = $this->getJson('/api/v1/reports/sales-profit')->assertOk();
+        $row = collect($report->json('data'))->firstWhere('invoice_no', $invoiceNo);
+        $this->assertNotNull($row);
+        $this->assertEqualsWithDelta(240.0, (float) $row['net_sale'], 0.01);
+        $this->assertEqualsWithDelta(25.0, (float) $row['total_vat'], 0.01);
+
+        // Over-return rejected (sold 1 box = 100 pcs, cannot return 2 boxes)
+        $this->postJson('/api/v1/sale-returns', [
+            'sale_id' => $saleId,
+            'reason' => 'Invalid over-return',
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 2, 'small_qty' => 0],
+            ],
+        ])->assertUnprocessable();
+
+        // Partial return of 50 pcs succeeds, subsequent 60 pcs exceeds remaining 50 pcs -> 422
+        $this->postJson('/api/v1/sale-returns', [
+            'sale_id' => $saleId,
+            'reason' => 'Half box returned',
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 0, 'small_qty' => 50],
+            ],
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/sale-returns', [
+            'sale_id' => $saleId,
+            'reason' => 'Excess second return',
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 0, 'small_qty' => 60],
+            ],
+        ])->assertUnprocessable();
+
+        // Cashier with dashboard.view + pos.access can inspect recent transaction receipt
+        $cashier = User::query()->where('email', 'cashier@pharmacy.local')->firstOrFail();
+        $this->actingAs($cashier);
+        $this->getJson("/api/v1/sales/by-invoice/{$invoiceNo}")
+            ->assertOk()
+            ->assertJsonPath('data.total_vat', 25)
+            ->assertJsonPath('data.print_without_discount', true);
+    }
 }

@@ -39,9 +39,10 @@
                 <div class="erp-field-group"><label class="erp-label">Discount Type</label><select id="pur-disc-type" class="erp-select"><option value="flat">Flat ৳</option><option value="percent">Percent %</option></select></div>
                 <div class="erp-field-group"><label class="erp-label">Discount Value</label><input id="pur-disc-val" type="number" min="0" step="0.01" value="0" class="erp-input"></div>
                 <div class="erp-field-group"><label class="erp-label">Paid Amount</label><input id="pur-paid" type="number" min="0" step="0.01" value="0" class="erp-input"></div>
-                <div style="display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;">
+                <div style="display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;gap:0.15rem;">
                     <span class="font-small" style="font-size:0.75rem;color:var(--text-muted);">Grand Total: <strong id="pur-grand" class="tabular-nums">৳ 0.00</strong></span>
-                    <button type="submit" class="erp-btn erp-btn-primary" style="margin-top:0.35rem;">Post Purchase</button>
+                    <span class="font-small" style="font-size:0.72rem;color:var(--text-muted);">Due to Supplier: <strong id="pur-due" class="tabular-nums" style="color:var(--tone-warning-text);">৳ 0.00</strong></span>
+                    <button type="submit" class="erp-btn erp-btn-primary" style="margin-top:0.25rem;">Post Purchase</button>
                 </div>
             </div>
         </form>
@@ -87,14 +88,42 @@
 
     const loadRequisitions = async () => {
         reqsLoaded = true;
-        document.getElementById('req-list-box').innerHTML = ERP.skeletonTable(4, 6);
+        const box = document.getElementById('req-list-box');
+        box.innerHTML = ERP.skeletonTable(4, 7);
         try {
             const rRes = await ERP.api('/api/v1/purchase-requisitions');
             const rList = rRes.data || [];
-            document.getElementById('req-list-box').innerHTML = !rList.length
+            const toneFor = (st) => st === 'approved' ? 'tone-success' : (st === 'rejected' ? 'tone-danger' : 'tone-warning');
+            box.innerHTML = !rList.length
                 ? ERP.emptyStateHtml('No requisitions yet', 'Generate an auto requisition above.')
-                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Requisition</th><th>Supplier</th><th>Date</th><th class="text-center">Items</th><th class="text-right">Total</th><th class="text-center">Status</th></tr></thead><tbody>${rList.map(r => `<tr><td style="font-family:monospace;">${ERP.esc(r.invoice_no)}</td><td>${ERP.esc(r.supplier_name)}</td><td>${ERP.esc(r.date)}</td><td class="text-center">${r.items_count}</td><td class="text-right tabular-nums">${ERP.money(r.total_amount)}</td><td class="text-center"><span class="erp-badge tone-info">${ERP.esc(r.status)}</span></td></tr>`).join('')}</tbody></table></div>`;
+                : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Requisition</th><th>Supplier</th><th>Date</th><th class="text-center">Items</th><th class="text-right">Total</th><th class="text-center">Status</th><th class="text-right">Action</th></tr></thead><tbody>${rList.map(r => `<tr>
+                    <td style="font-family:monospace;">${ERP.esc(r.invoice_no)}</td>
+                    <td>${ERP.esc(r.supplier_name)}</td>
+                    <td>${ERP.esc(r.date)}</td>
+                    <td class="text-center">${r.items_count}</td>
+                    <td class="text-right tabular-nums">${ERP.money(r.total_amount)}</td>
+                    <td class="text-center"><span class="erp-badge ${toneFor(r.status)}">${ERP.esc(r.status)}</span></td>
+                    <td class="text-right" style="white-space:nowrap;">${r.status === 'pending'
+                        ? `<button type="button" class="erp-btn erp-btn-primary erp-btn-xs" data-req-act="approved" data-req-id="${r.id}">Approve</button> <button type="button" class="erp-btn erp-btn-outline erp-btn-xs" data-req-act="rejected" data-req-id="${r.id}">Reject</button>`
+                        : '<span class="font-small" style="color:var(--text-muted);">Processed</span>'}</td>
+                </tr>`).join('')}</tbody></table></div>`;
+            box.querySelectorAll('[data-req-act]').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.getAttribute('data-req-id');
+                    const status = btn.getAttribute('data-req-act');
+                    await ERP.withLoading(btn, async () => {
+                        try {
+                            const res = await ERP.api(`/api/v1/purchase-requisitions/${id}/status`, { method: 'PATCH', body: { status } });
+                            ERP.toast(res.message);
+                            loadRequisitions();
+                        } catch (err) {
+                            ERP.toast(ERP.firstError(err), 'error');
+                        }
+                    }, '...');
+                });
+            });
         } catch (err) {
+            box.innerHTML = ERP.errorStateHtml('Failed to load requisitions', ERP.firstError(err));
             ERP.toast(ERP.firstError(err), 'error');
         }
     };
@@ -122,7 +151,15 @@
     const recalcPurchase = () => {
         const gross = rows.reduce((s, r) => s + r.big_qty * r.unit_price, 0);
         const disc = ERP.computeDiscount(gross, document.getElementById('pur-disc-type').value, document.getElementById('pur-disc-val').value);
-        document.getElementById('pur-grand').textContent = ERP.money(Math.max(0, gross - disc));
+        const grand = Math.max(0, gross - disc);
+        const paid = Math.max(0, Number(document.getElementById('pur-paid').value || 0));
+        const due = Math.max(0, grand - paid);
+        document.getElementById('pur-grand').textContent = ERP.money(grand);
+        const dueEl = document.getElementById('pur-due');
+        if (dueEl) {
+            dueEl.textContent = ERP.money(due);
+            dueEl.style.color = due > 0 ? 'var(--tone-warning-text)' : 'var(--tone-success-text)';
+        }
     };
 
     const renderRows = () => {
@@ -172,9 +209,14 @@
     document.getElementById('pur-add-row').addEventListener('click', addRow);
     document.getElementById('pur-disc-type').addEventListener('change', recalcPurchase);
     document.getElementById('pur-disc-val').addEventListener('input', recalcPurchase);
+    document.getElementById('pur-paid').addEventListener('input', recalcPurchase);
 
     document.getElementById('pur-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!rows.length) {
+            ERP.toast('Add at least one medicine line before posting.', 'error');
+            return;
+        }
         const btn = e.submitter || e.target.querySelector('[type="submit"]');
         await ERP.withLoading(btn, async () => {
             try {
@@ -194,6 +236,9 @@
                 });
                 ERP.toast(res.message);
                 rows = [];
+                document.getElementById('pur-ref').value = '';
+                document.getElementById('pur-disc-val').value = '0';
+                document.getElementById('pur-paid').value = '0';
                 tabCtl.setTab('list');
                 loadAll();
             } catch (err) {
@@ -221,25 +266,27 @@
         }, 'Loading...');
     });
 
-    document.getElementById('req-save-btn').addEventListener('click', async () => {
-        try {
-            const res = await ERP.api('/api/v1/purchase-requisitions', {
-                method: 'POST',
-                body: {
-                    supplier_id: Number(document.getElementById('req-supplier').value),
-                    requisition_type: 'auto',
-                    date: ERP.todayIso(),
-                    items: reqCandidates.map(c => ({ product_id: c.product_id, big_qty: c.big_qty, small_qty: 0, unit_price: c.unit_price })),
-                },
-            });
-            ERP.toast(res.message);
-            reqCandidates = [];
-            document.getElementById('req-save-btn').classList.add('hidden');
-            document.getElementById('req-candidates-box').innerHTML = '';
-            loadAll();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+    document.getElementById('req-save-btn').addEventListener('click', async (e) => {
+        await ERP.withLoading(e.currentTarget, async () => {
+            try {
+                const res = await ERP.api('/api/v1/purchase-requisitions', {
+                    method: 'POST',
+                    body: {
+                        supplier_id: Number(document.getElementById('req-supplier').value),
+                        requisition_type: 'auto',
+                        date: ERP.todayIso(),
+                        items: reqCandidates.map(c => ({ product_id: c.product_id, big_qty: c.big_qty, small_qty: 0, unit_price: c.unit_price })),
+                    },
+                });
+                ERP.toast(res.message);
+                reqCandidates = [];
+                document.getElementById('req-save-btn').classList.add('hidden');
+                document.getElementById('req-candidates-box').innerHTML = '';
+                loadRequisitions();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Saving...');
     });
 
     if (PAGE_INIT) {

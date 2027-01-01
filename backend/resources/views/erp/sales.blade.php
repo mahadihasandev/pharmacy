@@ -81,15 +81,34 @@
         box.querySelectorAll('[data-view-inv]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const inv = btn.getAttribute('data-view-inv');
-                const r = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
-                const s = r.data;
-                document.getElementById('sales-view-body').innerHTML = `
-                    <p><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · ${ERP.esc(s.customer?.name)}</p>
-                    <div class="erp-table-wrap"><table class="erp-table">
-                        <thead><tr><th>Item</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Subtotal</th></tr></thead>
-                        <tbody>${s.items.map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
-                    </table></div>`;
+                const body = document.getElementById('sales-view-body');
+                body.innerHTML = '<p>Loading invoice...</p>';
                 ERP.openModal('sales-view-modal');
+                try {
+                    const r = await ERP.api(`/api/v1/sales/by-invoice/${encodeURIComponent(inv)}`);
+                    const s = r.data;
+                    const showDisc = !s.print_without_discount && Number(s.discount_amount || 0) > 0;
+                    const vat = Number(s.total_vat || 0);
+                    body.innerHTML = `
+                        <p style="margin:0 0 0.5rem;"><strong>${ERP.esc(s.invoice_no)}</strong> · ${ERP.esc(s.date)} · ${ERP.esc(s.customer?.name)}${s.payment_account ? ` · ${ERP.esc(s.payment_account)}` : ''}</p>
+                        <div class="erp-table-wrap"><table class="erp-table">
+                            <thead><tr><th>Item</th><th class="text-center">Box</th><th class="text-center">Pcs</th><th class="text-right">Subtotal</th></tr></thead>
+                            <tbody>${s.items.map(i => `<tr><td>${ERP.esc(i.product_name)}</td><td class="text-center">${i.big_qty}</td><td class="text-center">${i.small_qty}</td><td class="text-right tabular-nums">${ERP.money(i.subtotal)}</td></tr>`).join('')}</tbody>
+                        </table></div>
+                        <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.2rem;border-top:1px dashed var(--border-subtle);padding-top:0.5rem;">
+                            <div style="display:flex;justify-content:space-between;"><span>Gross Amount</span><span class="tabular-nums">${ERP.money(s.gross_amount)}</span></div>
+                            ${showDisc ? `<div style="display:flex;justify-content:space-between;"><span>Discount</span><span class="tabular-nums">- ${ERP.money(s.discount_amount)}</span></div>` : ''}
+                            ${vat > 0 ? `<div style="display:flex;justify-content:space-between;"><span>VAT</span><span class="tabular-nums">+ ${ERP.money(vat)}</span></div>` : ''}
+                            <div style="display:flex;justify-content:space-between;font-weight:700;font-size:0.86rem;"><span>Grand Total</span><span class="tabular-nums">${ERP.money(s.grand_total)}</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span>Paid</span><span class="tabular-nums">${ERP.money(s.paid_amount)}</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span>Due</span><span class="tabular-nums">${ERP.money(s.due_amount)}</span></div>
+                        </div>
+                        <div style="margin-top:0.75rem;display:flex;justify-content:flex-end;">
+                            <button type="button" class="erp-btn erp-btn-outline erp-btn-sm" onclick="window.print()">Print Receipt</button>
+                        </div>`;
+                } catch (err) {
+                    body.innerHTML = ERP.errorStateHtml('Unable to load invoice', ERP.firstError(err));
+                }
             });
         });
     };
@@ -173,6 +192,10 @@
                         big_qty: Number(document.querySelector(`[data-ret-big="${idx}"]`).value || 0),
                         small_qty: Number(document.querySelector(`[data-ret-small="${idx}"]`).value || 0),
                     })).filter(i => i.big_qty > 0 || i.small_qty > 0);
+                    if (!items.length) {
+                        ERP.toast('Enter at least one return quantity.', 'error');
+                        return;
+                    }
                     await ERP.withLoading(btn, async () => {
                         try {
                             const r = await ERP.api('/api/v1/sale-returns', {
@@ -197,24 +220,27 @@
     document.getElementById('collection-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        try {
-            const res = await ERP.api('/api/v1/party-payments/collection', {
-                method: 'POST',
-                body: {
-                    party_id: Number(fd.get('party_id')),
-                    payment_account_id: Number(fd.get('payment_account_id')),
-                    date: fd.get('date'),
-                    amount: Number(fd.get('amount')),
-                    remarks: fd.get('remarks') || undefined,
-                },
-            });
-            ERP.toast(res.message);
-            e.target.reset();
-            document.getElementById('col-date').value = ERP.todayIso();
-            loadReturnsAndCollections();
-        } catch (err) {
-            ERP.toast(ERP.firstError(err), 'error');
-        }
+        const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        await ERP.withLoading(btn, async () => {
+            try {
+                const res = await ERP.api('/api/v1/party-payments/collection', {
+                    method: 'POST',
+                    body: {
+                        party_id: Number(fd.get('party_id')),
+                        payment_account_id: Number(fd.get('payment_account_id')),
+                        date: fd.get('date'),
+                        amount: Number(fd.get('amount')),
+                        remarks: fd.get('remarks') || undefined,
+                    },
+                });
+                ERP.toast(res.message);
+                e.target.reset();
+                document.getElementById('col-date').value = ERP.todayIso();
+                loadReturnsAndCollections();
+            } catch (err) {
+                ERP.toast(ERP.firstError(err), 'error');
+            }
+        }, 'Saving...');
     });
 
     if (PAGE_INIT?.sales) {

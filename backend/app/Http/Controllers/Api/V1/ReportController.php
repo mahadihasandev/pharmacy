@@ -39,9 +39,11 @@ final class ReportController
                 'customer_name' => $s->customer->name,
                 'gross_amount' => (float) $s->gross_amount,
                 'discount_amount' => (float) ($s->discount_amount + $s->spl_discount_amount),
-                'net_sale' => (float) $s->grand_total,
+                'total_vat' => (float) $s->total_vat,
+                'net_sale' => round((float) $s->grand_total - (float) $s->total_vat, 2),
+                'grand_total' => (float) $s->grand_total,
                 'cost' => (float) $s->total_cost,
-                'estimated_profit' => round((float) $s->grand_total - (float) $s->total_cost, 2),
+                'estimated_profit' => round(((float) $s->grand_total - (float) $s->total_vat) - (float) $s->total_cost, 2),
                 'paid_amount' => (float) $s->paid_amount,
                 'due_amount' => (float) $s->due_amount,
             ]);

@@ -25,7 +25,9 @@ final class PartyResource extends JsonResource
             'address' => $this->address,
             'bin_no' => $this->bin_no,
             'opening_balance' => (float) $this->opening_balance,
-            'current_due' => (float) ($this->getAttribute('current_due') ?? 0),
+            'current_due' => (float) (array_key_exists('current_due', $this->resource->getAttributes())
+                ? $this->resource->getAttributes()['current_due']
+                : 0),
             'is_walk_in' => $this->is_walk_in,
             'is_active' => $this->is_active,
             'account' => $this->whenLoaded('account', fn (): ?array => $this->account ? [

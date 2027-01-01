@@ -22,6 +22,11 @@ class SaleReturnItem extends Model
         ];
     }
 
+    public function saleReturn(): BelongsTo
+    {
+        return $this->belongsTo(SaleReturn::class);
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

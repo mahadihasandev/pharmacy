@@ -42,6 +42,8 @@
         <div class="grid-2">
             <div class="erp-field-group"><label class="erp-label">Medicine Name *</label><input id="pm-name" class="erp-input" required></div>
             <div class="erp-field-group"><label class="erp-label">SKU Code *</label><input id="pm-code" class="erp-input" required></div>
+            <div class="erp-field-group"><label class="erp-label">Barcode</label><input id="pm-barcode" class="erp-input" placeholder="EAN / Barcode"></div>
+            <div class="erp-field-group"><label class="erp-label">Rack / Shelf No</label><input id="pm-rack" class="erp-input" placeholder="e.g. A-02"></div>
             <div class="erp-field-group"><label class="erp-label">Supplier *</label><select id="pm-sup" class="erp-select" required></select></div>
             <div class="erp-field-group"><label class="erp-label">Category</label><select id="pm-cat" class="erp-select"></select></div>
             <div class="erp-field-group"><label class="erp-label">Generic *</label><select id="pm-gen" class="erp-select" required></select></div>
@@ -49,9 +51,10 @@
             <div class="erp-field-group"><label class="erp-label">Big Unit *</label><select id="pm-big" class="erp-select" required></select></div>
             <div class="erp-field-group"><label class="erp-label">Small Unit *</label><select id="pm-small" class="erp-select" required></select></div>
             <div class="erp-field-group"><label class="erp-label">Pack Conversion *</label><input id="pm-conv" type="number" min="1" value="10" class="erp-input" required></div>
-            <div class="erp-field-group"><label class="erp-label">Unit Cost (Big) *</label><input id="pm-cost" type="number" min="0" step="0.01" class="erp-input" required></div>
-            <div class="erp-field-group"><label class="erp-label">MRP (Big) *</label><input id="pm-mrp" type="number" min="0" step="0.01" class="erp-input" required></div>
+            <div class="erp-field-group"><label class="erp-label">Unit Cost (Big) *</label><input id="pm-cost" type="number" min="0.01" step="0.01" class="erp-input" required></div>
+            <div class="erp-field-group"><label class="erp-label">MRP (Big) *</label><input id="pm-mrp" type="number" min="0.01" step="0.01" class="erp-input" required></div>
             <div class="erp-field-group"><label class="erp-label">Alert Qty (Boxes)</label><input id="pm-alert" type="number" min="0" value="5" class="erp-input"></div>
+            <div id="pm-open-wrap" class="erp-field-group"><label class="erp-label">Opening Stock (Boxes)</label><input id="pm-open" type="number" min="0" value="0" class="erp-input"></div>
         </div>
         <label class="font-small" style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.76rem;"><input type="checkbox" id="pm-pin"> Pin to POS first page</label>
         <div style="display:flex;justify-content:flex-end;gap:0.45rem;">
@@ -78,7 +81,7 @@
         box.innerHTML = `<div class="erp-table-wrap"><table class="erp-table">
             <thead><tr><th>Product</th><th>Supplier</th><th class="text-center">Pack</th><th class="text-right">Cost</th><th class="text-right">MRP</th><th class="text-center">Stock</th><th class="text-center">Status</th><th class="text-right">Actions</th></tr></thead>
             <tbody>${products.map(p => `<tr>
-                <td><strong>${ERP.esc(p.name)}</strong><br><span class="font-small" style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.code)} · ${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.product_type?.name || '')}</span></td>
+                <td><strong>${ERP.esc(p.name)}</strong><br><span class="font-small" style="font-size:0.7rem;color:var(--text-muted);">${ERP.esc(p.code)}${p.rack_no ? ` · Rack ${ERP.esc(p.rack_no)}` : ''} · ${ERP.esc(p.generic?.name || '')} · ${ERP.esc(p.product_type?.name || '')}</span></td>
                 <td>${ERP.esc(p.supplier?.name || '')}</td>
                 <td class="text-center">${p.pack_conversion} ${ERP.esc(p.small_unit?.name || '')}/${ERP.esc(p.big_unit?.name || '')}</td>
                 <td class="text-right tabular-nums">${ERP.money(p.unit_price)}</td>
@@ -156,6 +159,10 @@
         document.getElementById('pm-id').value = p ? p.id : '';
         document.getElementById('pm-name').value = p ? p.name : '';
         document.getElementById('pm-code').value = p ? p.code : '';
+        document.getElementById('pm-barcode').value = p ? (p.barcode || '') : '';
+        document.getElementById('pm-rack').value = p ? (p.rack_no || '') : '';
+        document.getElementById('pm-open').value = '0';
+        document.getElementById('pm-open-wrap').classList.toggle('hidden', !!p);
         if (p) {
             document.getElementById('pm-sup').value = p.supplier_id;
             document.getElementById('pm-cat').value = p.category_id || '';
@@ -182,6 +189,8 @@
         const body = {
             name: document.getElementById('pm-name').value,
             code: document.getElementById('pm-code').value,
+            barcode: document.getElementById('pm-barcode').value || null,
+            rack_no: document.getElementById('pm-rack').value || null,
             supplier_id: Number(document.getElementById('pm-sup').value),
             category_id: document.getElementById('pm-cat').value ? Number(document.getElementById('pm-cat').value) : null,
             generic_id: Number(document.getElementById('pm-gen').value),
@@ -193,6 +202,7 @@
             mrp: Number(document.getElementById('pm-mrp').value),
             alert_quantity: Number(document.getElementById('pm-alert').value),
             is_pinned_pos: document.getElementById('pm-pin').checked,
+            ...(!id ? { opening_big_qty: Number(document.getElementById('pm-open').value || 0) } : {}),
         };
         await ERP.withLoading(btn, async () => {
             try {

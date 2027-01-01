@@ -38,6 +38,8 @@
 
 <x-ui.modal id="party-modal" title="New Party">
     <form id="party-form" style="display:flex;flex-direction:column;gap:0.65rem;">
+        <input type="hidden" id="pt-id">
+        <input type="hidden" id="pt-type">
         <div class="erp-field-group"><label class="erp-label">Name *</label><input id="pt-name" class="erp-input" required></div>
         <div class="erp-field-group"><label class="erp-label">Mobile</label><input id="pt-mobile" class="erp-input"></div>
         <div class="erp-field-group"><label class="erp-label">Address</label><input id="pt-address" class="erp-input"></div>
@@ -52,17 +54,39 @@
 <script>
 (() => {
     const PAGE_INIT = @json($pageInit ?? null);
-    let activeTab = 'customer', paymentsLoaded = false;
+    let activeTab = 'customer', paymentsLoaded = false, allCustomers = [], allSuppliers = [];
     document.getElementById('sp-date').value = ERP.todayIso();
 
-    const renderPartyTable = (rows, label) => !rows.length
+    const openPartyModal = (type, party = null) => {
+        document.getElementById('pt-id').value = party ? party.id : '';
+        document.getElementById('pt-type').value = type;
+        document.getElementById('party-modal-title').textContent = party
+            ? `Edit ${type === 'supplier' ? 'Supplier' : 'Customer'}`
+            : `New ${type === 'supplier' ? 'Supplier' : 'Customer'}`;
+        document.getElementById('pt-name').value = party ? party.name : '';
+        document.getElementById('pt-mobile').value = party ? (party.mobile || '') : '';
+        document.getElementById('pt-address').value = party ? (party.address || '') : '';
+        ERP.openModal('party-modal');
+    };
+
+    const renderPartyTable = (rows, label, type) => !rows.length
         ? ERP.emptyStateHtml(`No ${label.toLowerCase()} yet`)
-        : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>COA Code</th><th class="text-right">${label === 'Suppliers' ? 'Payable Due' : 'Receivable Due'}</th></tr></thead><tbody>${rows.map(p => `<tr><td><strong>${ERP.esc(p.name)}</strong></td><td>${ERP.esc(p.mobile || '-')}</td><td>${ERP.esc(p.address || '-')}</td><td style="font-family:monospace;">${ERP.esc(p.account?.code || 'Walk-in')}</td><td class="text-right"><span class="erp-badge ${p.current_due > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.current_due)}</span></td></tr>`).join('')}</tbody></table></div>`;
+        : `<div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>COA Code</th><th class="text-right">${label === 'Suppliers' ? 'Payable Due' : 'Receivable Due'}</th><th class="text-right">Action</th></tr></thead><tbody>${rows.map(p => `<tr><td><strong>${ERP.esc(p.name)}</strong></td><td>${ERP.esc(p.mobile || '-')}</td><td>${ERP.esc(p.address || '-')}</td><td style="font-family:monospace;">${ERP.esc(p.account?.code || 'Walk-in')}</td><td class="text-right"><span class="erp-badge ${p.current_due > 0 ? 'tone-warning' : 'tone-success'}">${ERP.money(p.current_due)}</span></td><td class="text-right">${p.is_walk_in ? '<span style="color:var(--text-muted);font-size:0.72rem;">System</span>' : `<button type="button" class="erp-btn erp-btn-secondary erp-btn-xs" data-edit-party="${type}:${p.id}">Edit</button>`}</td></tr>`).join('')}</tbody></table></div>`;
 
     const hydrateParties = (customers, suppliers) => {
-        document.getElementById('parties-cust-box').innerHTML = renderPartyTable(customers || [], 'Customers');
-        document.getElementById('parties-sup-box').innerHTML = renderPartyTable(suppliers || [], 'Suppliers');
-        document.getElementById('sp-supplier').innerHTML = (suppliers || []).map(s => `<option value="${s.id}">${ERP.esc(s.name)} (Due: ${ERP.money(s.current_due)})</option>`).join('');
+        allCustomers = customers || [];
+        allSuppliers = suppliers || [];
+        document.getElementById('parties-cust-box').innerHTML = renderPartyTable(allCustomers, 'Customers', 'customer');
+        document.getElementById('parties-sup-box').innerHTML = renderPartyTable(allSuppliers, 'Suppliers', 'supplier');
+        document.getElementById('sp-supplier').innerHTML = allSuppliers.map(s => `<option value="${s.id}">${ERP.esc(s.name)} (Due: ${ERP.money(s.current_due)})</option>`).join('');
+        document.querySelectorAll('[data-edit-party]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const [type, idStr] = btn.getAttribute('data-edit-party').split(':');
+                const list = type === 'supplier' ? allSuppliers : allCustomers;
+                const found = list.find(x => x.id === Number(idStr));
+                if (found) openPartyModal(type, found);
+            });
+        });
     };
 
     const loadSupplierPayments = async () => {
@@ -104,25 +128,24 @@
         if (k === 'supplier_payment' && !paymentsLoaded) loadSupplierPayments();
     });
 
-    document.getElementById('party-new-btn').addEventListener('click', () => {
-        document.getElementById('party-modal-title').textContent = `New ${activeTab === 'supplier' ? 'Supplier' : 'Customer'}`;
-        ERP.openModal('party-modal');
-    });
+    document.getElementById('party-new-btn').addEventListener('click', () => openPartyModal(activeTab, null));
 
     document.getElementById('party-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = e.submitter || e.target.querySelector('[type="submit"]');
+        const id = document.getElementById('pt-id').value;
+        const type = document.getElementById('pt-type').value || activeTab;
+        const body = {
+            type,
+            name: document.getElementById('pt-name').value,
+            mobile: document.getElementById('pt-mobile').value || undefined,
+            address: document.getElementById('pt-address').value || undefined,
+        };
         await ERP.withLoading(btn, async () => {
             try {
-                const res = await ERP.api('/api/v1/parties', {
-                    method: 'POST',
-                    body: {
-                        type: activeTab,
-                        name: document.getElementById('pt-name').value,
-                        mobile: document.getElementById('pt-mobile').value || undefined,
-                        address: document.getElementById('pt-address').value || undefined,
-                    },
-                });
+                const res = id
+                    ? await ERP.api(`/api/v1/parties/${id}`, { method: 'PUT', body })
+                    : await ERP.api('/api/v1/parties', { method: 'POST', body });
                 ERP.toast(res.message);
                 ERP.closeModal('party-modal');
                 e.target.reset();
