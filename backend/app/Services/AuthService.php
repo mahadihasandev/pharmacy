@@ -29,6 +29,19 @@ final class AuthService
             ]);
         }
 
+        // Transparently rehash legacy high-cost hashes to match current BCRYPT_ROUNDS for faster logins
+        if (Hash::needsRehash($user->password)) {
+            $user->update(['password' => $credentials['password']]);
+            $user->refresh();
+        }
+
+        // Pre-warm auth user cache so the immediate post-login dashboard request avoids a DB lookup
+        Cache::put(
+            CachedEloquentUserProvider::cacheKey($user->id),
+            $user->getAttributes(),
+            now()->addMinutes(5),
+        );
+
         return $user;
     }
 

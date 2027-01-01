@@ -18,7 +18,7 @@ services:
       - key: LOG_CHANNEL
         value: stderr
       - key: BCRYPT_ROUNDS
-        value: 12
+        value: 10
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_PORT
