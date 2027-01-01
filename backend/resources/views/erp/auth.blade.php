@@ -146,7 +146,6 @@
                 Staff accounts are provisioned exclusively by an Administrator.
             </p>
 
-            @if(app()->environment(['local', 'testing']))
             <div id="auth-demo-box" style="margin-top:0.85rem;padding:0.65rem;border-radius:0.65rem;background:var(--bg-subtle);border:1px solid var(--border-color);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
                     <span class="font-small" style="font-size:0.75rem;font-weight:700;">Demo Admin</span>
@@ -156,7 +155,6 @@
                     pharmacist@pharmacy.local / Password123!
                 </p>
             </div>
-            @endif
         </x-ui.card>
     </div>
 </div>
