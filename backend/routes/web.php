@@ -17,11 +17,11 @@ use Illuminate\Support\Facades\Route;
 // Session Auth
 Route::get('/session/check', [SessionAuthController::class, 'check']);
 Route::post('/session/login', [SessionAuthController::class, 'login'])->middleware('throttle:auth');
-Route::post('/session/register', [SessionAuthController::class, 'register'])->middleware('throttle:auth');
+Route::post('/session/register', [SessionAuthController::class, 'register'])->middleware(['auth', 'throttle:auth']);
 Route::post('/session/logout', [SessionAuthController::class, 'logout']);
 
 // Blade ERP Views
-Route::get('/', [ErpViewController::class, 'show'])->defaults('page', 'dashboard');
+Route::get('/', [ErpViewController::class, 'show'])->defaults('page', 'dashboard')->name('login');
 Route::get('/pos', [ErpViewController::class, 'show'])->defaults('page', 'pos');
 Route::get('/sales', [ErpViewController::class, 'show'])->defaults('page', 'sales');
 Route::get('/purchases', [ErpViewController::class, 'show'])->defaults('page', 'purchases');
@@ -67,10 +67,13 @@ Route::prefix('api/v1')->middleware(['auth', 'throttle:api'])->group(function ()
     Route::put('/parties/{party}', [PartyController::class, 'update'])
         ->middleware('permission:parties.manage');
     Route::get('/party-payments', [PartyController::class, 'paymentsIndex'])
+        ->middleware('permission:sales.manage,parties.manage,accounting.manage');
+    Route::post('/party-payments/collection', [PartyController::class, 'recordPayment'])
+        ->defaults('direction', 'collection')
         ->middleware('permission:sales.manage,parties.manage');
-    Route::post('/party-payments/{direction}', [PartyController::class, 'recordPayment'])
-        ->whereIn('direction', ['collection', 'supplier_payment'])
-        ->middleware('permission:sales.manage,parties.manage');
+    Route::post('/party-payments/supplier_payment', [PartyController::class, 'recordPayment'])
+        ->defaults('direction', 'supplier_payment')
+        ->middleware('permission:parties.manage,accounting.manage');
 
     Route::get('/purchases', [PurchaseController::class, 'index'])
         ->middleware('permission:purchases.manage');

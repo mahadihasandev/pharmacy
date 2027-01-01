@@ -14,7 +14,7 @@ final class RequirePermission
     {
         $user = $request->user();
 
-        if (! $user) {
+        if (! $user || ! $user->is_active) {
             abort(401, 'Unauthenticated.');
         }
 

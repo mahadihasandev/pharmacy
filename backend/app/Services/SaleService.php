@@ -6,7 +6,9 @@ namespace App\Services;
 
 use App\Enums\DiscountType;
 use App\Enums\MovementType;
+use App\Enums\PartyType;
 use App\Enums\VoucherType;
+use App\Models\Account;
 use App\Models\Party;
 use App\Models\Product;
 use App\Models\Sale;
@@ -31,6 +33,9 @@ final class SaleService
     {
         return DB::transaction(function () use ($data): Sale {
             $customer = Party::query()->findOrFail((int) $data['customer_id']);
+            if ($customer->type !== PartyType::Customer) {
+                throw ValidationException::withMessages(['customer_id' => ['Selected party must be a customer.']]);
+            }
             $channel = (string) ($data['sale_channel'] ?? 'pos');
             $invoiceNo = sprintf('INV-%s-%s', now()->format('ymd'), strtoupper(substr(uniqid(), -5)));
             $date = (string) ($data['date'] ?? now()->toDateString());
@@ -51,11 +56,12 @@ final class SaleService
                     throw ValidationException::withMessages(['items' => ["Quantity required for {$product->name}."]]);
                 }
 
-                $unitMrp = (float) ($row['unit_mrp'] ?? $product->mrp);
-                $lineDiscount = round(max(0, (float) ($row['line_discount'] ?? 0)), 2);
-                $vat = round(max(0, (float) ($row['vat_amount'] ?? 0)), 2);
+                // Always enforce server-side product MRP to prevent client price tampering
+                $unitMrp = (float) $product->mrp;
                 $bigEquiv = $totalSmall / max(1, $product->pack_conversion);
                 $rawLine = round($bigEquiv * $unitMrp, 2);
+                $lineDiscount = min($rawLine, round(max(0, (float) ($row['line_discount'] ?? 0)), 2));
+                $vat = round(max(0, (float) ($row['vat_amount'] ?? 0)), 2);
                 $subtotal = round(max(0, $rawLine - $lineDiscount), 2);
                 $lineCost = round($bigEquiv * (float) $product->unit_price, 2);
 
@@ -102,6 +108,17 @@ final class SaleService
             $paymentAccountId = $paidAmount > 0
                 ? (int) ($data['payment_account_id'] ?? $this->accountingService->accountIdByKey('cash'))
                 : null;
+
+            if ($paymentAccountId !== null) {
+                $validPaymentAccount = Account::query()
+                    ->where('id', $paymentAccountId)
+                    ->where('is_payment_account', true)
+                    ->where('is_active', true)
+                    ->exists();
+                if (! $validPaymentAccount) {
+                    throw ValidationException::withMessages(['payment_account_id' => ['Selected payment account is invalid or inactive.']]);
+                }
+            }
 
             $sale = Sale::query()->create([
                 'company_id' => 1,
@@ -204,12 +221,18 @@ final class SaleService
             $date = (string) ($data['date'] ?? now()->toDateString());
 
             $soldByProduct = [];
+            $soldUnitPriceByProduct = [];
             foreach ($sale->items as $saleItem) {
                 $pid = (int) $saleItem->product_id;
-                $soldByProduct[$pid] = ($soldByProduct[$pid] ?? 0) + $saleItem->product->toSmallUnits(
+                $itemSmall = $saleItem->product->toSmallUnits(
                     (int) $saleItem->big_qty,
                     (int) $saleItem->small_qty,
                 );
+                $soldByProduct[$pid] = ($soldByProduct[$pid] ?? 0) + $itemSmall;
+                if ($itemSmall > 0) {
+                    $bigEquivSold = $itemSmall / max(1, $saleItem->product->pack_conversion);
+                    $soldUnitPriceByProduct[$pid] = round((float) $saleItem->subtotal / $bigEquivSold, 2);
+                }
             }
 
             $alreadyReturnedByProduct = [];
@@ -251,7 +274,8 @@ final class SaleService
                 }
                 $requestedByProduct[$product->id] = $requestedSmall;
 
-                $unitPrice = (float) ($row['unit_price'] ?? $product->mrp);
+                // Always derive return price from the original invoice line to prevent refund tampering
+                $unitPrice = (float) ($soldUnitPriceByProduct[$product->id] ?? $product->mrp);
                 $subtotal = round(($totalSmall / max(1, $product->pack_conversion)) * $unitPrice, 2);
                 $totalReturn += $subtotal;
 

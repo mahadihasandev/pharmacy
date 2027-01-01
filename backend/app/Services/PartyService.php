@@ -176,6 +176,22 @@ final class PartyService
             $party = Party::query()->lockForUpdate()->findOrFail((int) $data['party_id']);
             $amount = round((float) $data['amount'], 2);
 
+            if ($direction === 'collection' && $party->type !== PartyType::Customer) {
+                throw ValidationException::withMessages(['party_id' => ['Collections can only be recorded for customers.']]);
+            }
+            if ($direction === 'supplier_payment' && $party->type !== PartyType::Supplier) {
+                throw ValidationException::withMessages(['party_id' => ['Supplier payments can only be recorded for suppliers.']]);
+            }
+
+            $validPaymentAccount = Account::query()
+                ->where('id', (int) $data['payment_account_id'])
+                ->where('is_payment_account', true)
+                ->where('is_active', true)
+                ->exists();
+            if (! $validPaymentAccount) {
+                throw ValidationException::withMessages(['payment_account_id' => ['Selected payment account is invalid or inactive.']]);
+            }
+
             if ($amount <= 0) {
                 throw ValidationException::withMessages(['amount' => ['Amount must be greater than zero.']]);
             }

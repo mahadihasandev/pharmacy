@@ -37,6 +37,10 @@ final class CachedEloquentUserProvider extends EloquentUserProvider
 
         $model = $this->createModel()->newFromBuilder($attributes);
 
-        return $model instanceof Authenticatable ? $model : null;
+        if (! $model instanceof Authenticatable || ! (bool) $model->getAttribute('is_active')) {
+            return null;
+        }
+
+        return $model;
     }
 }

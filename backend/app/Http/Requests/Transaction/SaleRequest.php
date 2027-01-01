@@ -38,7 +38,6 @@ final class SaleRequest extends FormRequest
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.big_qty' => ['required', 'integer', 'min:0', 'max:100000'],
             'items.*.small_qty' => ['required', 'integer', 'min:0', 'max:100000'],
-            'items.*.unit_mrp' => ['sometimes', 'numeric', 'min:0.01', 'max:9999999'],
             'items.*.line_discount' => ['sometimes', 'numeric', 'min:0', 'max:9999999'],
             'items.*.vat_amount' => ['sometimes', 'numeric', 'min:0', 'max:9999999'],
         ];

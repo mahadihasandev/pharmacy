@@ -124,30 +124,15 @@
                 </div>
             </div>
 
-            <div class="erp-segmented" style="margin-bottom:1rem;">
-                <button type="button" class="erp-seg-btn active" data-auth-mode="login">Sign In</button>
-                <button type="button" class="erp-seg-btn" data-auth-mode="register">Create Account</button>
-            </div>
-
             <form id="erp-auth-form" novalidate style="display:flex;flex-direction:column;gap:0.75rem;">
-                <div id="auth-name-wrap" class="erp-field-group hidden">
-                    <label for="auth-name" class="erp-label">Full Name</label>
-                    <input id="auth-name" type="text" class="erp-input" placeholder="Dr. Alex Rivera">
-                </div>
-
                 <div class="erp-field-group">
                     <label for="auth-email" class="erp-label">Work Email</label>
-                    <input id="auth-email" type="email" class="erp-input" placeholder="pharmacist@pharmacy.local" required>
+                    <input id="auth-email" type="email" class="erp-input" placeholder="pharmacist@pharmacy.local" autocomplete="username" required>
                 </div>
 
                 <div class="erp-field-group">
                     <label for="auth-password" class="erp-label">Password</label>
-                    <input id="auth-password" type="password" class="erp-input" placeholder="Minimum 8 characters" required>
-                </div>
-
-                <div id="auth-confirm-wrap" class="erp-field-group hidden">
-                    <label for="auth-confirm" class="erp-label">Confirm Password</label>
-                    <input id="auth-confirm" type="password" class="erp-input" placeholder="Repeat password">
+                    <input id="auth-password" type="password" class="erp-input" placeholder="Minimum 8 characters" autocomplete="current-password" required>
                 </div>
 
                 <p id="auth-error-msg" class="erp-field-error hidden" role="alert"></p>
@@ -157,7 +142,12 @@
                 </button>
             </form>
 
-            <div id="auth-demo-box" style="margin-top:1rem;padding:0.65rem;border-radius:0.65rem;background:var(--bg-subtle);border:1px solid var(--border-color);">
+            <p class="font-small" style="margin:0.85rem 0 0;font-size:0.72rem;color:var(--text-muted);text-align:center;">
+                Staff accounts are provisioned exclusively by an Administrator.
+            </p>
+
+            @if(app()->environment(['local', 'testing']))
+            <div id="auth-demo-box" style="margin-top:0.85rem;padding:0.65rem;border-radius:0.65rem;background:var(--bg-subtle);border:1px solid var(--border-color);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
                     <span class="font-small" style="font-size:0.75rem;font-weight:700;">Demo Admin</span>
                     <button type="button" id="auth-fill-demo" class="erp-btn erp-btn-outline erp-btn-xs">Fill credentials</button>
@@ -166,6 +156,7 @@
                     pharmacist@pharmacy.local / Password123!
                 </p>
             </div>
+            @endif
         </x-ui.card>
     </div>
 </div>
@@ -174,24 +165,9 @@
 <script src="{{ asset('erp/erp.js') }}?v={{ @filemtime(public_path('erp/erp.js')) ?: 1 }}"></script>
 <script>
 (() => {
-    let mode = 'login';
     const form = document.getElementById('erp-auth-form');
     const errEl = document.getElementById('auth-error-msg');
     const submitBtn = document.getElementById('auth-submit-btn');
-
-    document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            mode = btn.getAttribute('data-auth-mode');
-            document.querySelectorAll('[data-auth-mode]').forEach((b) =>
-                b.classList.toggle('active', b === btn)
-            );
-            document.getElementById('auth-name-wrap').classList.toggle('hidden', mode !== 'register');
-            document.getElementById('auth-confirm-wrap').classList.toggle('hidden', mode !== 'register');
-            document.getElementById('auth-demo-box').classList.toggle('hidden', mode !== 'login');
-            submitBtn.textContent = mode === 'login' ? 'Sign In to ERP' : 'Register Pharmacist';
-            errEl.classList.add('hidden');
-        });
-    });
 
     document.getElementById('auth-fill-demo')?.addEventListener('click', () => {
         document.getElementById('auth-email').value = 'pharmacist@pharmacy.local';
@@ -204,21 +180,12 @@
         errEl.classList.add('hidden');
         await ERP.withLoading(submitBtn, async () => {
             try {
-                const payload = mode === 'login'
-                    ? {
-                        email: document.getElementById('auth-email').value,
-                        password: document.getElementById('auth-password').value,
-                      }
-                    : {
-                        name: document.getElementById('auth-name').value,
-                        email: document.getElementById('auth-email').value,
-                        password: document.getElementById('auth-password').value,
-                        password_confirmation: document.getElementById('auth-confirm').value,
-                      };
-
-                await ERP.api(mode === 'login' ? '/session/login' : '/session/register', {
+                await ERP.api('/session/login', {
                     method: 'POST',
-                    body: payload,
+                    body: {
+                        email: document.getElementById('auth-email').value,
+                        password: document.getElementById('auth-password').value,
+                    },
                 });
                 try { sessionStorage.removeItem('erp_logged_out'); } catch {}
                 ERP.startNavProgress();
@@ -229,7 +196,7 @@
                 errEl.classList.remove('hidden');
                 ERP.toast(msg, 'error');
             }
-        }, mode === 'login' ? 'Signing in...' : 'Creating account...');
+        }, 'Signing in...');
     });
 })();
 </script>

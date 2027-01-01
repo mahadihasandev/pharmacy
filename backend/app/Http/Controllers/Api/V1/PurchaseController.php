@@ -61,8 +61,17 @@ final class PurchaseController
 
     public function store(PurchaseRequest $request): JsonResponse
     {
+        $data = $request->validated();
+
+        if (
+            ! $request->user()?->hasPermission('purchases.manage')
+            && ($data['purchase_type'] ?? 'individual') !== 'instant'
+        ) {
+            abort(403, 'Only instant POS restock purchases are permitted without Purchases permission.');
+        }
+
         $purchase = $this->purchaseService->create([
-            ...$request->validated(),
+            ...$data,
             'created_by' => $request->user()?->id,
         ]);
 

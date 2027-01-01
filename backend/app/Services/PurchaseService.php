@@ -6,7 +6,9 @@ namespace App\Services;
 
 use App\Enums\DiscountType;
 use App\Enums\MovementType;
+use App\Enums\PartyType;
 use App\Enums\VoucherType;
+use App\Models\Account;
 use App\Models\Party;
 use App\Models\Product;
 use App\Models\Purchase;
@@ -31,6 +33,9 @@ final class PurchaseService
     {
         return DB::transaction(function () use ($data): Purchase {
             $supplier = Party::query()->findOrFail((int) $data['supplier_id']);
+            if ($supplier->type !== PartyType::Supplier) {
+                throw ValidationException::withMessages(['supplier_id' => ['Selected party must be a supplier.']]);
+            }
             $purchaseType = (string) ($data['purchase_type'] ?? 'individual');
             $invoiceNo = sprintf('PUR-%s-%s', now()->format('ymd'), strtoupper(substr(uniqid(), -5)));
             $date = (string) $data['date'];
@@ -84,6 +89,17 @@ final class PurchaseService
             $paymentAccountId = $paidAmount > 0
                 ? (int) ($data['payment_account_id'] ?? $this->accountingService->accountIdByKey('cash'))
                 : null;
+
+            if ($paymentAccountId !== null) {
+                $validPaymentAccount = Account::query()
+                    ->where('id', $paymentAccountId)
+                    ->where('is_payment_account', true)
+                    ->where('is_active', true)
+                    ->exists();
+                if (! $validPaymentAccount) {
+                    throw ValidationException::withMessages(['payment_account_id' => ['Selected payment account is invalid or inactive.']]);
+                }
+            }
 
             $purchase = Purchase::query()->create([
                 'company_id' => 1,

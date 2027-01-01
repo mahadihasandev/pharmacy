@@ -43,15 +43,35 @@ final class PartyController
 
     public function store(PartyRequest $request): JsonResponse
     {
-        $party = $this->partyService->create($request->validated());
+        $data = $request->validated();
+
+        // POS-only cashiers may only quick-add customers with zero opening balance
+        if (! $request->user()?->hasPermission('parties.manage')) {
+            if (($data['type'] ?? '') !== 'customer') {
+                abort(403, 'You only have permission to add customers from POS.');
+            }
+            if ((float) ($data['opening_balance'] ?? 0) > 0) {
+                abort(403, 'You do not have permission to set opening balances.');
+            }
+            $data['opening_balance'] = 0;
+        }
+
+        $party = $this->partyService->create($data);
 
         return $this->created(new PartyResource($party), 'Party created and linked to Chart of Accounts.');
     }
 
     public function update(PartyRequest $request, Party $party): JsonResponse
     {
-        $party->update($request->validated());
-        if ($party->account_id && isset($request->validated()['name'])) {
+        if ($party->is_walk_in) {
+            abort(403, 'System walk-in customer cannot be modified.');
+        }
+
+        $data = $request->validated();
+        unset($data['type'], $data['opening_balance']);
+
+        $party->update($data);
+        if ($party->account_id && isset($data['name'])) {
             $party->account()->update(['name' => $party->name]);
             ErpCache::bump('accounting');
         }
@@ -67,6 +87,13 @@ final class PartyController
     public function paymentsIndex(Request $request): JsonResponse
     {
         $direction = (string) $request->query('direction', 'collection');
+        if (
+            $direction === 'supplier_payment'
+            && ! $request->user()?->hasPermission('parties.manage')
+            && ! $request->user()?->hasPermission('accounting.manage')
+        ) {
+            abort(403, 'You do not have permission to view supplier payments.');
+        }
         $payments = ErpCache::remember('parties', 'payments.'.$direction, 180, static fn (): array => PartyPayment::query()
             ->with(['party:id,name,mobile', 'paymentAccount:id,name'])
             ->where('direction', $direction)

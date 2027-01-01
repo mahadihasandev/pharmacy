@@ -62,6 +62,7 @@ final class PharmacyApiTest extends TestCase
         $this->getJson('/api/v1/reports/sales-profit')->assertForbidden();
 
         // Admin can create & update employees with custom designation and permissions
+        $this->flushSession();
         $this->actingAs($admin);
         $created = $this->postJson('/api/v1/settings/users', [
             'name' => 'Tariq Hasan',
@@ -297,10 +298,162 @@ final class PharmacyApiTest extends TestCase
 
         // Cashier with dashboard.view + pos.access can inspect recent transaction receipt
         $cashier = User::query()->where('email', 'cashier@pharmacy.local')->firstOrFail();
+        $this->flushSession();
         $this->actingAs($cashier);
         $this->getJson("/api/v1/sales/by-invoice/{$invoiceNo}")
             ->assertOk()
             ->assertJsonPath('data.total_vat', 25)
             ->assertJsonPath('data.print_without_discount', true);
+    }
+
+    public function test_security_hardening_admin_only_registration_deactivation_price_tampering_and_scoped_permissions(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::query()->where('email', 'pharmacist@pharmacy.local')->firstOrFail();
+        $cashier = User::query()->where('email', 'cashier@pharmacy.local')->firstOrFail();
+        $customer = Party::query()->where('type', 'customer')->where('is_walk_in', true)->firstOrFail();
+        $supplier = Party::query()->where('type', 'supplier')->firstOrFail();
+        $product = Product::query()->where('code', 'NAPA-500')->firstOrFail();
+        $cash = Account::query()->where('system_key', 'cash')->firstOrFail();
+        $utility = Account::query()->where('system_key', 'utility_expense')->firstOrFail();
+
+        // 1. Public login page does not expose public self-registration
+        $this->get('/')->assertOk()->assertDontSee('Create Account');
+
+        // 2. Guest cannot register -> 401; Cashier cannot register -> 403; Admin can register without losing admin session
+        $regPayload = [
+            'name' => 'New Staff Member',
+            'email' => 'newstaff@pharmacy.local',
+            'password' => 'SecurePass123',
+            'password_confirmation' => 'SecurePass123',
+        ];
+        $this->postJson('/session/register', $regPayload)->assertUnauthorized();
+
+        $this->flushSession();
+        $this->actingAs($cashier)->postJson('/session/register', $regPayload)->assertForbidden();
+
+        $this->flushSession();
+        $this->actingAs($admin)->postJson('/session/register', $regPayload)->assertCreated();
+        $this->assertSame($admin->id, auth('web')->id());
+
+        // 3. Deactivated user & password-changed user sessions are immediately rejected (401)
+        $this->flushSession();
+        $this->actingAs($cashier);
+        $this->getJson('/api/v1/products')->assertOk();
+        $oldCashierHash = $cashier->getAuthPassword();
+
+        $this->flushSession();
+        $this->actingAs($admin)->putJson("/api/v1/settings/users/{$cashier->id}", [
+            'is_active' => false,
+        ])->assertOk();
+
+        // Subsequent request carrying deactivated user's cookie session is immediately unauthorized
+        auth('web')->forgetUser();
+        $this->flushSession();
+        $this->withSession([
+            'login_web_'.sha1(\Illuminate\Auth\SessionGuard::class) => $cashier->id,
+            'password_hash_web' => $oldCashierHash,
+        ])->getJson('/api/v1/products')->assertUnauthorized();
+
+        // Re-activate cashier and rotate password -> stale cookie holding old password hash is rejected
+        $this->flushSession();
+        $this->actingAs($admin)->putJson("/api/v1/settings/users/{$cashier->id}", [
+            'is_active' => true,
+            'password' => 'RotatedPass99!',
+        ])->assertOk();
+
+        auth('web')->forgetUser();
+        $this->flushSession();
+        $this->withSession([
+            'login_web_'.sha1(\Illuminate\Auth\SessionGuard::class) => $cashier->id,
+            'password_hash_web' => $oldCashierHash,
+        ])->getJson('/api/v1/products')->assertUnauthorized();
+
+        // 4. Client-supplied sale unit_mrp & return unit_price cannot tamper with pricing or refunds
+        $this->flushSession();
+        $this->actingAs($admin);
+        $tamperedSale = $this->postJson('/api/v1/sales', [
+            'customer_id' => $customer->id,
+            'sale_channel' => 'pos',
+            'payment_account_id' => $cash->id,
+            'paid_amount' => 250,
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 1, 'small_qty' => 0, 'unit_mrp' => 0.01],
+            ],
+        ])->assertCreated();
+
+        $tamperedSale->assertJsonPath('data.gross_amount', 250)
+            ->assertJsonPath('data.grand_total', 250);
+
+        $tamperedReturn = $this->postJson('/api/v1/sale-returns', [
+            'sale_id' => $tamperedSale->json('data.id'),
+            'reason' => 'Tamper test',
+            'items' => [
+                ['product_id' => $product->id, 'big_qty' => 1, 'small_qty' => 0, 'unit_price' => 99999],
+            ],
+        ])->assertCreated();
+
+        $tamperedReturn->assertJsonPath('data.total_return_amount', 250);
+
+        // 5. Non-payment COA account & party-type mismatches are rejected (422)
+        $this->postJson('/api/v1/sales', [
+            'customer_id' => $customer->id,
+            'payment_account_id' => $utility->id,
+            'paid_amount' => 250,
+            'items' => [['product_id' => $product->id, 'big_qty' => 1, 'small_qty' => 0]],
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/party-payments/supplier_payment', [
+            'party_id' => $customer->id,
+            'payment_account_id' => $cash->id,
+            'date' => now()->toDateString(),
+            'amount' => 100,
+        ])->assertUnprocessable();
+
+        // 6. Scoped permissions for POS Cashier: cannot create supplier, opening balance, or non-instant purchase
+        $cashier->refresh();
+        $this->flushSession();
+        $this->actingAs($cashier);
+        $this->postJson('/api/v1/parties', [
+            'type' => 'supplier',
+            'name' => 'Rogue Supplier',
+        ])->assertForbidden();
+
+        $this->postJson('/api/v1/parties', [
+            'type' => 'customer',
+            'name' => 'Opening Balance Customer',
+            'opening_balance' => 5000,
+        ])->assertForbidden();
+
+        $this->postJson('/api/v1/parties', [
+            'type' => 'customer',
+            'name' => 'Quick POS Customer',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/purchases', [
+            'supplier_id' => $supplier->id,
+            'purchase_type' => 'supplier_wise',
+            'date' => now()->toDateString(),
+            'paid_amount' => 100,
+            'payment_account_id' => $cash->id,
+            'items' => [['product_id' => $product->id, 'big_qty' => 1, 'unit_price' => 100]],
+        ])->assertForbidden();
+
+        // 7. Sales-only user cannot post or view supplier payments
+        $salesStaff = User::factory()->create([
+            'role' => UserRole::Pharmacist,
+            'designation' => 'Sales Desk',
+            'permissions' => ['dashboard.view', 'sales.manage'],
+            'is_active' => true,
+        ]);
+        $this->flushSession();
+        $this->actingAs($salesStaff);
+        $this->postJson('/api/v1/party-payments/supplier_payment', [
+            'party_id' => $supplier->id,
+            'payment_account_id' => $cash->id,
+            'date' => now()->toDateString(),
+            'amount' => 100,
+        ])->assertForbidden();
+        $this->getJson('/api/v1/party-payments?direction=supplier_payment')->assertForbidden();
     }
 }

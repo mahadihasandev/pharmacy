@@ -14,6 +14,7 @@ test.describe('Infinite Pharma Blade ERP Full Verification', () => {
   }) => {
     await page.goto('/');
     await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(page.getByRole('button', { name: 'Create Account' })).toHaveCount(0);
 
     await page.getByLabel('Work Email').fill('pharmacist@pharmacy.local');
     await page.getByLabel('Password', { exact: true }).fill('WrongPassword1');
